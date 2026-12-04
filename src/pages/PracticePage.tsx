@@ -172,6 +172,9 @@ export default function PracticePage() {
   }));
   const [searchInput, setSearchInput] = useState('');
   const [questionCount, setQuestionCount] = useState<PracticeQuestionCount>(5);
+  // Only an explicit settings change requests a new round. The selector's count
+  // can be clamped as wrong questions disappear without replacing that round.
+  const [questionCountRequest, setQuestionCountRequest] = useState<{ count: PracticeQuestionCount }>({ count: 5 });
   const [questionCountMode, setQuestionCountMode] = useState<PracticeCountMode>('preset');
   const [allQuestions, setAllQuestions] = useState<Question[]>([]);
   const [learningRecords, setLearningRecords] = useState<Record<string, LearningRecord>>({});
@@ -214,7 +217,7 @@ export default function PracticePage() {
           requestedQuestionIds,
           shouldLimitToRequestedQuestionIds: isQuestionIdScopedPractice,
         });
-        const effectiveQuestionCount = getEffectivePracticeQuestionCount(questionCount, practiceQuestionCountLimit);
+        const effectiveQuestionCount = getEffectivePracticeQuestionCount(questionCountRequest.count, practiceQuestionCountLimit);
         const savedSession = await load<PracticeSession>(ACTIVE_PRACTICE_SESSION_STORAGE_KEY);
         const shouldStartFocusedPractice = Boolean(
           requestedLearningTheme || requestedSubject || requestedCoreConcept || requestedQuestionIds?.length || hasActivePracticeFilters(filters),
@@ -301,7 +304,7 @@ export default function PracticePage() {
     requestedSubject,
     isQuestionIdScopedPractice,
     typeFilter,
-    questionCount,
+    questionCountRequest,
     filters,
   ]);
 
@@ -341,7 +344,6 @@ export default function PracticePage() {
       return;
     }
 
-    void resetCurrentPracticeState();
     setQuestionCount(normalizedQuestionCount);
   }, [effectiveEligibleQuestionCount, questionCount, questionCountMode]);
   const currentQuestion = questions[currentIndex];
@@ -575,6 +577,7 @@ export default function PracticePage() {
 
     await resetCurrentPracticeState();
     setQuestionCount(getDefaultQuestionCountForType(nextTypeFilter));
+    setQuestionCountRequest({ count: getDefaultQuestionCountForType(nextTypeFilter) });
     setQuestionCountMode('preset');
     if (normalizeWrongQuestionFilterForType(filters.wrongQuestion, nextTypeFilter) !== filters.wrongQuestion) {
       setFilters((current) => ({ ...current, wrongQuestion: 'all' }));
@@ -589,16 +592,19 @@ export default function PracticePage() {
 
     await resetCurrentPracticeState();
     setQuestionCount(nextQuestionCount);
+    setQuestionCountRequest({ count: nextQuestionCount });
   }
 
   async function handleFiltersChange(nextFilters: PracticeFilters) {
     await resetCurrentPracticeState();
+    setQuestionCountRequest({ count: questionCount });
     setFilters(normalizePracticeFiltersForOptions(nextFilters, allQuestions));
   }
 
   async function handleApplySearch() {
     const normalizedSearchQuery = normalizePracticeSearchQuery(searchInput);
     await resetCurrentPracticeState();
+    setQuestionCountRequest({ count: questionCount });
     setSearchInput(normalizedSearchQuery);
     setFilters((currentFilters) =>
       normalizePracticeFiltersForOptions({ ...currentFilters, searchQuery: normalizedSearchQuery }, allQuestions),
@@ -609,6 +615,7 @@ export default function PracticePage() {
     await resetCurrentPracticeState();
     setSearchInput('');
     setQuestionCount(getDefaultQuestionCountForType(typeFilter));
+    setQuestionCountRequest({ count: getDefaultQuestionCountForType(typeFilter) });
     setQuestionCountMode('preset');
     setFilters((currentFilters) =>
       normalizePracticeFiltersForOptions({ ...currentFilters, searchQuery: '' }, allQuestions),
