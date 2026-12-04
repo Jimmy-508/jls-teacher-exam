@@ -1800,16 +1800,21 @@ p {
 :root {
   --color-primary: #1c6758;
   --color-primary-hover: #155347;
+  --color-primary-text: var(--color-primary);
   --color-primary-soft: #eef3f1;
   --color-primary-gradient: none;
   --button-background: var(--color-primary);
   --button-background-hover: var(--color-primary-hover);
+  --button-foreground: #ffffff;
   --color-page-gradient: none;
   --color-page-background: #f5f7fa;
   --color-surface: #ffffff;
   --color-surface-soft: #f7f9f7;
   --color-border: #d8e2dc;
   --color-border-strong: #b7d7ce;
+  --color-control-border: #7a8796;
+  --color-disabled: #596d82;
+  --color-nav-text: #4d5b65;
   --color-text: #1f2933;
   --color-heading: #102a43;
   --color-muted: #52616b;
@@ -1890,6 +1895,7 @@ html[data-jls-theme='graphite'] {
 }
 
 html[data-jls-theme='rainbow-candy'] {
+  --button-foreground: #321E38;
   --color-primary: #E84D8A;
   --color-primary-hover: #D93D78;
   --color-primary-soft: #FFF0F7;
@@ -2107,7 +2113,7 @@ body,
 
 .primary-button {
   background: var(--button-background);
-  color: #ffffff;
+  color: var(--button-foreground);
 }
 
 .primary-button:hover {
@@ -2115,7 +2121,7 @@ body,
 }
 
 html[data-jls-theme='rainbow-candy'] .primary-button {
-  color: #321E38;
+  color: var(--button-foreground);
 }
 html[data-jls-theme='rainbow-candy'] .primary-button,
 html[data-jls-theme='aurora'] .primary-button {
@@ -2209,7 +2215,7 @@ html[data-jls-theme='aurora'] .familiarity-level-bar__track span {
 .about-jls-update__status,
 .library-action-message--success,
 .practice-search-field__input-icon {
-  color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 
 .bottom-nav a.active,
@@ -2217,7 +2223,7 @@ html[data-jls-theme='aurora'] .familiarity-level-bar__track span {
 .about-jls-card__footnote,
 .essay-question-preview {
   background-color: var(--color-primary-soft);
-  color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 
 .bottom-nav,
@@ -2346,7 +2352,7 @@ html[data-jls-theme='aurora'] .familiarity-level-bar__track span {
 }
 
 .appearance-option__selected {
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   font-size: 0.78rem;
   visibility: hidden;
   white-space: nowrap;
@@ -2415,4 +2421,207 @@ html[data-jls-theme='aurora'] .familiarity-level-bar__track span {
   color: var(--color-heading);
   font-size: 1.3rem;
   line-height: 1.3;
+}
+
+/* Three independent display preferences share the existing preview/save flow. */
+.display-mode-selector {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  min-width: 0;
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface-soft);
+}
+
+.display-mode-option {
+  min-width: 0;
+  min-height: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 4px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-weight: 800;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.display-mode-option svg { width: 22px; height: 22px; flex: none; }
+.display-mode-option span { white-space: nowrap; }
+.display-mode-option:hover { color: var(--color-primary-text); }
+.display-mode-option[aria-pressed='true'] {
+  border-color: var(--color-primary-text);
+  background: var(--color-surface);
+  color: var(--color-primary-text);
+  box-shadow: inset 0 0 0 1px var(--color-primary-text);
+}
+.display-mode-option:focus-visible {
+  outline: 3px solid var(--color-primary-text);
+  outline-offset: 2px;
+}
+
+/* Dark colors only apply to screens. Existing light themes remain the print palette. */
+@media screen {
+  :root { color-scheme: light; accent-color: var(--color-primary-text); }
+
+  /* Small contrast corrections preserve the light backgrounds, gradients and layout. */
+  html:not([data-jls-mode='dark'])[data-jls-theme='warm-sand'] { --color-primary-text: #7b6032; }
+  html:not([data-jls-mode='dark'])[data-jls-theme='sakura-pink'] { --color-primary-text: #99465f; }
+  html:not([data-jls-mode='dark'])[data-jls-theme='rainbow-candy'] { --color-primary-text: #b42e65; --button-foreground: #24142b; }
+  html:not([data-jls-mode='dark'])[data-jls-theme='aurora'] { --color-primary-text: #16716d; --button-foreground: #13233f; }
+  html:not([data-jls-mode='dark']) :is(.form-field input, .form-field select, .form-field textarea, .practice-type-selector select, .practice-count-input, .secondary-button, .library-action-button, .appearance-option, .modal-dialog__close, .choice-button:not(.choice-button--correct):not(.choice-button--wrong)) { border-color: var(--color-control-border); }
+  html:not([data-jls-mode='dark']) :is(.appearance-option:hover, .appearance-option[aria-pressed='true']) { border-color: var(--color-primary-text); }
+  html:not([data-jls-mode='dark']) .bottom-nav a:not(.active) { color: var(--color-nav-text); }
+  html:not([data-jls-mode='dark']) .question-image-note { color: var(--color-muted); }
+  html:not([data-jls-mode='dark']) :is(.secondary-button, .library-action-button):disabled { color: var(--color-disabled); }
+  html:not([data-jls-mode='dark']) :is(button, a, input, select, textarea, summary):focus-visible { outline: 3px solid var(--color-primary-text); outline-offset: 2px; }
+
+  html[data-jls-mode='dark'] {
+    color-scheme: dark;
+    --color-page-background: var(--dark-page, #181f1e);
+    --color-surface: var(--dark-surface, #242d2a);
+    --color-surface-soft: color-mix(in srgb, var(--color-surface) 91%, #ffffff);
+    --color-primary: var(--dark-primary, #2c8067);
+    --color-primary-hover: color-mix(in srgb, var(--color-primary) 94%, var(--color-page-background));
+    --color-primary-text: var(--dark-accent, #8ed9ba);
+    --color-primary-soft: color-mix(in srgb, var(--color-primary-text) 12%, var(--color-surface));
+    --color-text: #e8eaf0;
+    --color-heading: #eef0f5;
+    --color-muted: #b5bdca;
+    --color-border: #46515e;
+    --color-border-strong: #8290a2;
+    --color-control-border: #8290a2;
+    --color-disabled: #b5bdca;
+    --color-warning: #f1c17e;
+    --color-warning-soft: #382f23;
+    --color-warning-border: #c79b5d;
+    --color-neutral: #bec9d9;
+    --color-neutral-soft: #303945;
+    --color-correct: #8cdbad;
+    --color-correct-soft: #20392e;
+    --color-correct-solid: #286644;
+    --color-on-correct: #f1fff5;
+    --color-wrong: #f1a4ad;
+    --color-wrong-soft: #40272e;
+    --color-wrong-solid: #923e51;
+    --color-on-wrong: #fff4f5;
+    --color-modal-backdrop: rgba(9, 13, 20, 0.72);
+    --shadow-overlay: 0 24px 70px rgba(5, 9, 16, 0.42);
+    --color-focus: #b7d6f8;
+    --color-image-paper: #f7f8fa;
+    --button-foreground: #ffffff;
+    accent-color: var(--color-primary-text);
+  }
+
+  /* Only a few palette tokens vary; every component uses the same dark rules. */
+  html[data-jls-mode='dark'][data-jls-theme='starry-blue'] {
+    --dark-page: #171e28; --dark-surface: #222c39; --dark-primary: #396fa4; --dark-accent: #a4ccf4;
+  }
+  html[data-jls-mode='dark'][data-jls-theme='tech-purple'] {
+    --dark-page: #1e1b28; --dark-surface: #2a2636; --dark-primary: #7960a5; --dark-accent: #cdb6f1;
+  }
+  html[data-jls-mode='dark'][data-jls-theme='warm-sand'] {
+    --dark-page: #211e19; --dark-surface: #2f2a23; --dark-primary: #846b3d; --dark-accent: #e7cb93;
+  }
+  html[data-jls-mode='dark'][data-jls-theme='sakura-pink'] {
+    --dark-page: #231c22; --dark-surface: #31262e; --dark-primary: #a15c79; --dark-accent: #f0b9ce;
+  }
+  html[data-jls-mode='dark'][data-jls-theme='graphite'] {
+    --dark-page: #1b1e24; --dark-surface: #272c34; --dark-primary: #637185; --dark-accent: #c0cede;
+  }
+  html[data-jls-mode='dark'][data-jls-theme='rainbow-candy'] {
+    --dark-page: #211b26; --dark-surface: #2d2533; --dark-primary: #a9537b; --dark-accent: #f2b9d6;
+    --button-foreground: #24142b;
+    --theme-glow-opacity-min: 0.10; --theme-glow-opacity-max: 0.28;
+  }
+  html[data-jls-mode='dark'][data-jls-theme='aurora'] {
+    --dark-page: #152128; --dark-surface: #203139; --dark-primary: #287c7a; --dark-accent: #91ddd7;
+    --button-foreground: #13233f;
+    --theme-glow-opacity-min: 0.08; --theme-glow-opacity-max: 0.24;
+  }
+  html[data-jls-mode='dark'][data-jls-feedback='colorblind-blue-orange'] {
+    --color-correct: #a4ceff; --color-correct-soft: #20334d;
+    --color-correct-solid: #2c5e91; --color-on-correct: #f4f8ff;
+    --color-wrong: #f7c296; --color-wrong-soft: #422f24;
+    --color-wrong-solid: #99501f; --color-on-wrong: #fff8f1;
+  }
+
+  html[data-jls-mode='dark'] :is(.primary-button, .primary-button:hover) { color: var(--button-foreground); }
+  html[data-jls-mode='dark'] .bottom-nav { background-color: var(--color-surface); }
+  html[data-jls-mode='dark'] .choice-button:not(.choice-button--correct):not(.choice-button--wrong) { border-color: var(--color-control-border); }
+  html[data-jls-mode='dark'] .appearance-option { border-color: var(--color-control-border); }
+  html[data-jls-mode='dark'] .appearance-option:is(:hover, [aria-pressed='true']) { border-color: var(--color-primary-text); }
+  html[data-jls-mode='dark'] .appearance-option[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--color-primary-text); }
+  html[data-jls-mode='dark'] :is(.secondary-button, .library-action-button, .modal-dialog__close) {
+    background: var(--color-surface);
+    border-color: var(--color-control-border);
+    color: var(--color-heading);
+  }
+  html[data-jls-mode='dark'] :is(.primary-button, .secondary-button, .library-action-button, .modal-dialog__close):disabled {
+    color: var(--color-disabled);
+    background: var(--color-surface-soft);
+    border-color: var(--color-control-border);
+    cursor: default;
+  }
+  html[data-jls-mode='dark'] :is(.form-field input, .form-field select, .form-field textarea, .practice-type-selector select, .practice-count-input) {
+    color: var(--color-text);
+    background-color: var(--color-surface);
+    border-color: var(--color-control-border);
+  }
+  html[data-jls-mode='dark'] :is(input, textarea)::placeholder { color: var(--color-muted); opacity: 1; }
+  html[data-jls-mode='dark'] :is(input, select, textarea):disabled { color: var(--color-disabled); }
+  html[data-jls-mode='dark'] :is(input[type='checkbox'], input[type='radio']) { accent-color: var(--color-primary-text); }
+  html[data-jls-mode='dark'] :is(button, a, input, select, textarea, summary, .modal-dialog):focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  html[data-jls-mode='dark'] :is(.form-field input, .form-field select, .form-field textarea, .practice-type-selector select, .practice-count-input, .practice-search-field__input-wrap):focus-within {
+    border-color: var(--color-focus);
+    box-shadow: 0 0 0 1px var(--color-focus);
+  }
+  html[data-jls-mode='dark'] :is(.bottom-nav a, .question-meta span, .question-image-note, .result-summary span, .extended-learning-list dt, .essay-score, .modal-form p, .restore-preview dt, .knowledge-theme-card__summary > span, .familiarity-level-bar > span, .learning-journey-item span, .practice-search-field__result, .about-jls-card__description) {
+    color: var(--color-muted);
+  }
+  html[data-jls-mode='dark'] :is(.knowledge-summary > div > strong, .knowledge-metrics dd, .learning-journey-item strong, .restore-preview dd, .explanation-panel h2, .explanation-panel h3, .essay-question-preview strong, .answer-analysis-score strong, .smart-feedback-concept-list li, .practice-settings summary, .knowledge-theme-list > summary, .knowledge-subject-group > summary, .disclosure-card summary, .disclosure-card h2, .knowledge-theme-card summary, .app-version-footer p:first-child) {
+    color: var(--color-heading);
+  }
+  html[data-jls-mode='dark'] :is(.familiarity-level-bar__meter strong, .bottom-nav a.active) { color: var(--color-primary-text); }
+  html[data-jls-mode='dark'] :is(.progress__fill, .theme-progress__track span, .familiarity-level-bar__track span, .knowledge-coverage-dot--covered) {
+    background-color: var(--color-primary-text);
+  }
+  html[data-jls-mode='dark'] :is(.today-focus-card, .essay-question-preview) { border-color: var(--color-primary-text); }
+  html[data-jls-mode='dark'] :is(.explanation-panel, .reference-answer-panel, .about-jls-section, .learning-journey-item, .modal-dialog__header) { border-color: var(--color-border); }
+  html[data-jls-mode='dark'] .modal-backdrop { background: var(--color-modal-backdrop); }
+  html[data-jls-mode='dark'] :is(.modal-dialog, .pwa-banner) { box-shadow: var(--shadow-overlay); }
+  html[data-jls-mode='dark'] .pwa-banner { background: var(--color-surface); border-color: var(--color-control-border); }
+  html[data-jls-mode='dark'] .pwa-banner p { color: var(--color-heading); }
+  html[data-jls-mode='dark'] :is(.pwa-banner--warning, .validation-report li, .weak-node-tags button, .knowledge-status--Learning) {
+    color: var(--color-warning); background: var(--color-warning-soft); border-color: var(--color-warning-border);
+  }
+  html[data-jls-mode='dark'] .validation-report li span { color: var(--color-warning); }
+  html[data-jls-mode='dark'] :is(.library-action-message--error, .form-error) { color: var(--color-wrong); }
+  html[data-jls-mode='dark'] .knowledge-status--NeedsReview { color: var(--color-wrong); background: var(--color-wrong-soft); }
+  html[data-jls-mode='dark'] .knowledge-status--Stable { color: var(--color-correct); background: var(--color-correct-soft); }
+  html[data-jls-mode='dark'] .knowledge-status--Unseen { color: var(--color-neutral); background: var(--color-neutral-soft); }
+  html[data-jls-mode='dark'] .answer-panel--neutral { border-color: var(--color-neutral); }
+  html[data-jls-mode='dark'] .choice-button--correct .choice-button__key { background: var(--color-correct-solid); color: var(--color-on-correct); }
+  html[data-jls-mode='dark'] .choice-button--wrong .choice-button__key { background: var(--color-wrong-solid); color: var(--color-on-wrong); }
+  html[data-jls-mode='dark'] .practice-search-field__clear { color: var(--color-muted); }
+  html[data-jls-mode='dark'] .practice-search-field__clear:is(:hover, :focus-visible) { color: var(--color-primary-text); background: var(--color-primary-soft); }
+  html[data-jls-mode='dark'] .question-image { background-color: var(--color-image-paper); }
+  html[data-jls-mode='dark'] .question-image-fallback { color: var(--color-muted); background: var(--color-surface-soft); border-color: var(--color-control-border); }
+  html[data-jls-mode='dark'] .appearance-option__swatches span { border-color: var(--color-control-border); }
+  html[data-jls-mode='dark'] .disabled-option { color: var(--color-disabled); }
+}
+
+@media print {
+  :root { color-scheme: light; }
 }

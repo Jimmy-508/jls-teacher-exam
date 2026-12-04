@@ -49,6 +49,8 @@ describe('SettingsPage', () => {
   it('renders expanded appearance theme choices with independent actions and defaults selected', () => {
     const html = renderToStaticMarkup(
       <AppearanceThemeCard
+        displayMode="light"
+        onSelectDisplayMode={() => undefined}
         colorTheme="classic-green"
         feedbackColorScheme="standard"
         isOpen={true}
@@ -75,7 +77,7 @@ describe('SettingsPage', () => {
     expect(html).toContain('\u6062\u5fa9\u9810\u8a2d\u5916\u89c0');
     expect(html).not.toMatch(/>\u6062\u5fa9\u9810\u8a2d<\/button>/);
     expect(html).toContain('\u5132\u5b58\u5916\u89c0\u8a2d\u5b9a');
-    expect(html.match(/aria-pressed="true"/g)).toHaveLength(2);
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(3);
     expect(html).toContain('\u2713 \u5df2\u9078\u53d6');
     expect(html).toContain('background-color:#FF5A67');
     expect(html).toContain('background-color:#FFAE42');
@@ -88,6 +90,8 @@ describe('SettingsPage', () => {
   it('marks rainbow candy as a selected appearance choice', () => {
     const html = renderToStaticMarkup(
       <AppearanceThemeCard
+        displayMode="light"
+        onSelectDisplayMode={() => undefined}
         colorTheme="rainbow-candy"
         feedbackColorScheme="colorblind-blue-orange"
         isOpen={true}
@@ -101,13 +105,15 @@ describe('SettingsPage', () => {
 
     expect(html).toContain('\u5f69\u8679\u7cd6');
     expect(html).toContain('\u8272\u5f31\u53cb\u5584\u85cd\u6a58');
-    expect(html.match(/aria-pressed="true"/g)).toHaveLength(2);
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(3);
     expect(html.match(/\u2713 \u5df2\u9078\u53d6/g)).toHaveLength(10);
   });
 
   it('marks aurora as a selected appearance choice', () => {
     const html = renderToStaticMarkup(
       <AppearanceThemeCard
+        displayMode="light"
+        onSelectDisplayMode={() => undefined}
         colorTheme="aurora"
         feedbackColorScheme="standard"
         isOpen={true}
@@ -121,6 +127,6 @@ describe('SettingsPage', () => {
 
     expect(html).toContain('\u5317\u6975\u5149');
     expect(html).toContain('\u6a19\u6e96\u7d05\u7da0');
-    expect(html.match(/aria-pressed="true"/g)).toHaveLength(2);
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(3);
   });
 });

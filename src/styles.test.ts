@@ -126,7 +126,7 @@ describe('responsive styles', () => {
     expect(primaryHover).not.toMatch(/(?:opacity|filter|box-shadow|width|height|padding|border-width|margin|position|scale|background-position|background-size)\s*:/i);
     expect(secondaryButton).not.toMatch(/transition:\s*none;/);
     expect(secondaryHover).toBe('');
-    expect(rainbowButton).toMatch(/color:\s*#321E38;/i);
+    expect(rainbowButton).toMatch(/color:\s*var\(--button-foreground\);/);
     expect(specialtyButton).toMatch(/position:\s*relative;/);
     expect(specialtyButton).toMatch(/overflow:\s*hidden;/);
     expect(specialtyButton).toMatch(/isolation:\s*isolate;/);

@@ -14,7 +14,7 @@ function isStandaloneMode(): boolean {
 
   const navigatorWithStandalone = window.navigator as Navigator & { standalone?: boolean };
 
-  return window.matchMedia('(display-mode: standalone)').matches || navigatorWithStandalone.standalone === true;
+  return (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches) || navigatorWithStandalone.standalone === true;
 }
 
 function isIosSafari(): boolean {

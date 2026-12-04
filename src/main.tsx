@@ -2,18 +2,19 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { HashRouter } from 'react-router-dom';
 import App from './App';
-import { applyAppearanceSettings } from './services/appearanceService';
+import { initializeAppearanceSettings } from './services/appearanceService';
 import { USER_SETTINGS_STORAGE_KEY } from './services/userSettingsService';
 import './styles.css';
 
-applySavedAppearanceSettings();
+const disposeAppearance = applySavedAppearanceSettings();
+import.meta.hot?.dispose(disposeAppearance);
 
 function applySavedAppearanceSettings() {
   try {
     const rawSettings = window.localStorage.getItem(USER_SETTINGS_STORAGE_KEY);
-    applyAppearanceSettings(rawSettings ? JSON.parse(rawSettings) : undefined);
+    return initializeAppearanceSettings(rawSettings ? JSON.parse(rawSettings) : undefined);
   } catch {
-    applyAppearanceSettings(undefined);
+    return initializeAppearanceSettings(undefined);
   }
 }
 

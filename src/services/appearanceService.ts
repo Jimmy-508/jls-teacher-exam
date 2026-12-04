@@ -8,14 +8,24 @@ export type ColorTheme =
   | 'rainbow-candy'
   | 'aurora';
 export type FeedbackColorScheme = 'standard' | 'colorblind-blue-orange';
+export type DisplayMode = 'light' | 'dark' | 'system';
+export type ResolvedDisplayMode = Exclude<DisplayMode, 'system'>;
 
 export const DEFAULT_COLOR_THEME: ColorTheme = 'classic-green';
 export const DEFAULT_FEEDBACK_COLOR_SCHEME: FeedbackColorScheme = 'standard';
+export const DEFAULT_DISPLAY_MODE: DisplayMode = 'light';
 
 export interface AppearanceSettings {
   colorTheme: ColorTheme;
   feedbackColorScheme: FeedbackColorScheme;
+  displayMode: DisplayMode;
 }
+
+export const DISPLAY_MODE_OPTIONS: Array<{ value: DisplayMode; label: string }> = [
+  { value: 'light', label: '淺色' },
+  { value: 'dark', label: '深色' },
+  { value: 'system', label: '跟隨系統' },
+];
 
 export const COLOR_THEME_OPTIONS: Array<{
   value: ColorTheme;
@@ -62,7 +72,37 @@ export function normalizeAppearanceSettings(value: Partial<AppearanceSettings> |
   return {
     colorTheme: normalizeColorTheme(value?.colorTheme),
     feedbackColorScheme: normalizeFeedbackColorScheme(value?.feedbackColorScheme),
+    displayMode: normalizeDisplayMode(value?.displayMode),
   };
+}
+
+export function normalizeDisplayMode(value: unknown): DisplayMode {
+  return value === 'dark' || value === 'system' || value === 'light' ? value : DEFAULT_DISPLAY_MODE;
+}
+
+function getSystemColorScheme(): MediaQueryList | undefined {
+  try {
+    return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: dark)')
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function resolveDisplayMode(mode: DisplayMode, prefersDark = getSystemColorScheme()?.matches ?? false): ResolvedDisplayMode {
+  return mode === 'system' ? (prefersDark ? 'dark' : 'light') : mode;
+}
+
+let currentDisplayMode: DisplayMode = DEFAULT_DISPLAY_MODE;
+let stopSystemListener: (() => void) | undefined;
+
+function applyResolvedDisplayMode(prefersDark?: boolean): void {
+  if (typeof document === 'undefined') return;
+  const resolvedMode = resolveDisplayMode(currentDisplayMode, prefersDark);
+  document.documentElement.dataset.jlsMode = resolvedMode;
+  // This only changes browser chrome; the manifest and service worker stay intact.
+  document.querySelector?.('meta[name="theme-color"]')?.setAttribute('content', resolvedMode === 'dark' ? '#1b1f27' : '#1c6758');
 }
 
 export function applyAppearanceSettings(settings: Partial<AppearanceSettings> | undefined): void {
@@ -71,6 +111,39 @@ export function applyAppearanceSettings(settings: Partial<AppearanceSettings> | 
   }
 
   const normalizedSettings = normalizeAppearanceSettings(settings);
+  currentDisplayMode = normalizedSettings.displayMode;
   document.documentElement.dataset.jlsTheme = normalizedSettings.colorTheme;
   document.documentElement.dataset.jlsFeedback = normalizedSettings.feedbackColorScheme;
+  applyResolvedDisplayMode();
+}
+
+/** One app-wide listener follows the active preview, without saving or remounting React. */
+export function initializeAppearanceSettings(settings: Partial<AppearanceSettings> | undefined): () => void {
+  stopSystemListener?.();
+  stopSystemListener = undefined;
+  applyAppearanceSettings(settings);
+  const query = getSystemColorScheme();
+  if (!query) return () => undefined;
+
+  const onChange = (event: MediaQueryListEvent) => {
+    if (currentDisplayMode === 'system') applyResolvedDisplayMode(event.matches);
+  };
+  let detach: () => void;
+  if (typeof query.addEventListener === 'function') {
+    query.addEventListener('change', onChange);
+    detach = () => query.removeEventListener('change', onChange);
+  } else if (typeof query.addListener === 'function') {
+    query.addListener(onChange);
+    detach = () => query.removeListener(onChange);
+  } else {
+    return () => undefined;
+  }
+  stopSystemListener = detach;
+  return () => {
+    // An old HMR/StrictMode cleanup must not detach a newer subscription.
+    if (stopSystemListener === detach) {
+      detach();
+      stopSystemListener = undefined;
+    }
+  };
 }

@@ -1,4 +1,4 @@
-import type { ColorTheme, FeedbackColorScheme } from '../services/appearanceService';
+import type { ColorTheme, DisplayMode, FeedbackColorScheme } from '../services/appearanceService';
 
 export type AIAnalysisProviderType = 'mock' | 'openai' | 'ollama' | 'gemini';
 
@@ -8,4 +8,5 @@ export interface UserSettings {
   openAIApiKey?: string;
   colorTheme?: ColorTheme;
   feedbackColorScheme?: FeedbackColorScheme;
+  displayMode?: DisplayMode;
 }

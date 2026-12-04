@@ -6,7 +6,14 @@ export const USER_SETTINGS_STORAGE_KEY = 'jls.userSettings.v1';
 export const DEFAULT_DISPLAY_NAME = 'Jarvis';
 
 export async function getUserSettings(): Promise<UserSettings> {
-  const settings = await load<UserSettings>(USER_SETTINGS_STORAGE_KEY);
+  let settings: UserSettings | null;
+  try {
+    const stored = await load<UserSettings>(USER_SETTINGS_STORAGE_KEY);
+    settings = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : null;
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    settings = null;
+  }
 
   const appearanceSettings = normalizeAppearanceSettings(settings ?? undefined);
 
@@ -17,6 +24,7 @@ export async function getUserSettings(): Promise<UserSettings> {
     openAIApiKey: settings?.openAIApiKey?.trim() ?? '',
     colorTheme: appearanceSettings.colorTheme,
     feedbackColorScheme: appearanceSettings.feedbackColorScheme,
+    displayMode: appearanceSettings.displayMode,
   };
 }
 
@@ -29,6 +37,7 @@ export async function saveUserSettings(settings: UserSettings): Promise<void> {
     openAIApiKey: settings.openAIApiKey?.trim() ?? '',
     colorTheme: appearanceSettings.colorTheme,
     feedbackColorScheme: appearanceSettings.feedbackColorScheme,
+    displayMode: appearanceSettings.displayMode,
   });
 }
 

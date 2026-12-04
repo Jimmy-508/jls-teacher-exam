@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ProgressBar from '../components/ProgressBar';
+import { applyAppearanceSettings, initializeAppearanceSettings } from '../services/appearanceService';
 import { loadQuestions } from '../services/csvService';
 import { ACTIVE_PRACTICE_SESSION_STORAGE_KEY } from '../services/learningEngine';
 import type { PracticeSession } from '../types/PracticeSession';
@@ -256,5 +257,47 @@ describe('PracticePage round progress lifecycle', () => {
     await nextQuestion();
     expect(container.querySelector('.progress__text')?.textContent).toBe('第 2 題 / 共 15 題');
     expect(session().mode).toBe('standard');
+  });
+
+  it('preserves the entire round through manual and system mode changes from 15/15 to 0/15', async () => {
+    const listeners = new Set<(event: MediaQueryListEvent) => void>();
+    let prefersDark = false;
+    vi.stubGlobal('matchMedia', () => ({
+      get matches() { return prefersDark; },
+      addEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => listeners.add(listener),
+      removeEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => listeners.delete(listener),
+    }));
+    const dispose = initializeAppearanceSettings({ displayMode: 'system' });
+    try {
+      await mount();
+      await selectWrongElimination();
+      await setCustomCount(15);
+      const initialIds = session().initialQuestionIds;
+      const loads = vi.mocked(loadQuestions).mock.calls.length;
+      expectProgress(15, 15);
+      for (let answered = 0; answered <= 15; answered += 1) {
+        const before = JSON.stringify(session());
+        const questionText = container.querySelector('.question-stem')?.textContent;
+        const storage = JSON.stringify({ ...localStorage });
+        await act(async () => {
+          applyAppearanceSettings({ displayMode: answered % 2 ? 'light' : 'dark' });
+          applyAppearanceSettings({ displayMode: 'system', colorTheme: 'aurora' });
+          prefersDark = !prefersDark;
+          listeners.forEach((listener) => listener({ matches: prefersDark } as MediaQueryListEvent));
+        });
+        expect(document.documentElement.dataset.jlsMode).toBe(prefersDark ? 'dark' : 'light');
+        expect(JSON.stringify(session())).toBe(before);
+        expect(JSON.stringify({ ...localStorage })).toBe(storage);
+        expect(container.querySelector('.question-stem')?.textContent).toBe(questionText);
+        expectProgress(15 - answered, 15);
+        if (answered === 15) break;
+        await answerCorrectly();
+        expectProgress(14 - answered, 15);
+        expect(session().initialQuestionIds).toEqual(initialIds);
+        if (answered < 14) await nextQuestion();
+      }
+      expect(vi.mocked(loadQuestions)).toHaveBeenCalledTimes(loads);
+      expect(session().answers).toHaveLength(15);
+    } finally { dispose(); }
   });
 });

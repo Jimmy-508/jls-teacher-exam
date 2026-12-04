@@ -12,11 +12,14 @@ import {
 import {
   COLOR_THEME_OPTIONS,
   DEFAULT_COLOR_THEME,
+  DEFAULT_DISPLAY_MODE,
   DEFAULT_FEEDBACK_COLOR_SCHEME,
+  DISPLAY_MODE_OPTIONS,
   FEEDBACK_COLOR_SCHEME_OPTIONS,
   applyAppearanceSettings,
   type AppearanceSettings,
   type ColorTheme,
+  type DisplayMode,
   type FeedbackColorScheme,
 } from '../services/appearanceService';
 import { resetLearningProgress } from '../services/learningProgressResetService';
@@ -28,6 +31,7 @@ export default function SettingsPage() {
   const [displayName, setDisplayName] = useState(DEFAULT_DISPLAY_NAME);
   const [colorTheme, setColorTheme] = useState<ColorTheme>(DEFAULT_COLOR_THEME);
   const [feedbackColorScheme, setFeedbackColorScheme] = useState<FeedbackColorScheme>(DEFAULT_FEEDBACK_COLOR_SCHEME);
+  const [displayMode, setDisplayMode] = useState<DisplayMode>(DEFAULT_DISPLAY_MODE);
   const [isAppearanceOpen, setIsAppearanceOpen] = useState(false);
   const savedSettingsRef = useRef<UserSettings>({
     displayName: DEFAULT_DISPLAY_NAME,
@@ -35,10 +39,12 @@ export default function SettingsPage() {
     openAIApiKey: '',
     colorTheme: DEFAULT_COLOR_THEME,
     feedbackColorScheme: DEFAULT_FEEDBACK_COLOR_SCHEME,
+    displayMode: DEFAULT_DISPLAY_MODE,
   });
   const savedAppearanceRef = useRef<AppearanceSettings>({
     colorTheme: DEFAULT_COLOR_THEME,
     feedbackColorScheme: DEFAULT_FEEDBACK_COLOR_SCHEME,
+    displayMode: DEFAULT_DISPLAY_MODE,
   });
   const [statusMessage, setStatusMessage] = useState('');
 
@@ -50,6 +56,7 @@ export default function SettingsPage() {
       const savedAppearance: AppearanceSettings = {
         colorTheme: settings.colorTheme ?? DEFAULT_COLOR_THEME,
         feedbackColorScheme: settings.feedbackColorScheme ?? DEFAULT_FEEDBACK_COLOR_SCHEME,
+        displayMode: settings.displayMode ?? DEFAULT_DISPLAY_MODE,
       };
       const savedSettings: UserSettings = {
         ...settings,
@@ -60,6 +67,7 @@ export default function SettingsPage() {
         setDisplayName(settings.displayName);
         setColorTheme(savedAppearance.colorTheme);
         setFeedbackColorScheme(savedAppearance.feedbackColorScheme);
+        setDisplayMode(savedAppearance.displayMode);
         savedSettingsRef.current = savedSettings;
         savedAppearanceRef.current = savedAppearance;
         applyAppearanceSettings(savedAppearance);
@@ -88,7 +96,7 @@ export default function SettingsPage() {
   }
 
   async function handleSaveAppearance() {
-    const nextAppearance: AppearanceSettings = { colorTheme, feedbackColorScheme };
+    const nextAppearance: AppearanceSettings = { colorTheme, feedbackColorScheme, displayMode };
     const nextSettings: UserSettings = {
       ...savedSettingsRef.current,
       ...nextAppearance,
@@ -105,10 +113,12 @@ export default function SettingsPage() {
     const defaultAppearance: AppearanceSettings = {
       colorTheme: DEFAULT_COLOR_THEME,
       feedbackColorScheme: DEFAULT_FEEDBACK_COLOR_SCHEME,
+      displayMode: DEFAULT_DISPLAY_MODE,
     };
 
     setColorTheme(defaultAppearance.colorTheme);
     setFeedbackColorScheme(defaultAppearance.feedbackColorScheme);
+    setDisplayMode(defaultAppearance.displayMode);
     applyAppearanceSettings(defaultAppearance);
     setStatusMessage('');
   }
@@ -152,6 +162,7 @@ export default function SettingsPage() {
       </section>
 
       <AppearanceThemeCard
+        displayMode={displayMode}
         colorTheme={colorTheme}
         feedbackColorScheme={feedbackColorScheme}
         isOpen={isAppearanceOpen}
@@ -159,12 +170,17 @@ export default function SettingsPage() {
         onSave={handleSaveAppearance}
         onSelectColorTheme={(nextTheme) => {
           setColorTheme(nextTheme);
-          applyAppearanceSettings({ colorTheme: nextTheme, feedbackColorScheme });
+          applyAppearanceSettings({ colorTheme: nextTheme, feedbackColorScheme, displayMode });
           setStatusMessage('');
         }}
         onSelectFeedbackColorScheme={(nextScheme) => {
           setFeedbackColorScheme(nextScheme);
-          applyAppearanceSettings({ colorTheme, feedbackColorScheme: nextScheme });
+          applyAppearanceSettings({ colorTheme, feedbackColorScheme: nextScheme, displayMode });
+          setStatusMessage('');
+        }}
+        onSelectDisplayMode={(nextMode) => {
+          setDisplayMode(nextMode);
+          applyAppearanceSettings({ colorTheme, feedbackColorScheme, displayMode: nextMode });
           setStatusMessage('');
         }}
         onToggle={() => setIsAppearanceOpen((current) => !current)}
@@ -197,6 +213,7 @@ function getThemePreviewSwatches(option: (typeof COLOR_THEME_OPTIONS)[number]): 
 }
 
 export function AppearanceThemeCard({
+  displayMode,
   colorTheme,
   feedbackColorScheme,
   isOpen,
@@ -204,8 +221,10 @@ export function AppearanceThemeCard({
   onSave,
   onSelectColorTheme,
   onSelectFeedbackColorScheme,
+  onSelectDisplayMode,
   onToggle,
 }: {
+  displayMode: DisplayMode;
   colorTheme: ColorTheme;
   feedbackColorScheme: FeedbackColorScheme;
   isOpen: boolean;
@@ -213,6 +232,7 @@ export function AppearanceThemeCard({
   onSave: () => void;
   onSelectColorTheme: (value: ColorTheme) => void;
   onSelectFeedbackColorScheme: (value: FeedbackColorScheme) => void;
+  onSelectDisplayMode: (value: DisplayMode) => void;
   onToggle: () => void;
 }) {
   return (
@@ -235,6 +255,25 @@ export function AppearanceThemeCard({
           <p className="settings-hint">
             {'\u9078\u64c7\u9069\u5408\u4f60\u7684 JLS \u914d\u8272\u3002\u6b64\u8a2d\u5b9a\u53ea\u5f71\u97ff\u986f\u793a\uff0c\u4e0d\u6703\u6539\u8b8a\u984c\u5eab\u3001\u4f5c\u7b54\u7d00\u9304\u6216\u5b78\u7fd2\u9032\u5ea6\u3002'}
           </p>
+
+          <section className="appearance-theme-group" aria-labelledby="appearance-display-mode-heading">
+            <h2 id="appearance-display-mode-heading">顯示模式</h2>
+            <div className="display-mode-selector" role="group" aria-labelledby="appearance-display-mode-heading">
+              {DISPLAY_MODE_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  className="display-mode-option"
+                  data-display-mode={option.value}
+                  aria-pressed={displayMode === option.value}
+                  onClick={() => onSelectDisplayMode(option.value)}
+                >
+                  <DisplayModeIcon mode={option.value} />
+                  <span>{option.label}</span>
+                </button>
+              ))}
+            </div>
+          </section>
 
           <section className="appearance-theme-group" aria-labelledby="appearance-color-theme-heading">
             <h2 id="appearance-color-theme-heading">{'\u5916\u89c0\u4e3b\u984c'}</h2>
@@ -309,6 +348,16 @@ export function AppearanceThemeCard({
         </div>
       ) : null}
     </section>
+  );
+}
+
+function DisplayModeIcon({ mode }: { mode: DisplayMode }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {mode === 'light' ? <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></> : null}
+      {mode === 'dark' ? <path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z" /> : null}
+      {mode === 'system' ? <><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M8 21h8m-4-4v4" /></> : null}
+    </svg>
   );
 }
 

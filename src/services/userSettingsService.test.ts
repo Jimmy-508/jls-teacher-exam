@@ -15,6 +15,7 @@ describe('userSettingsService', () => {
       displayName: DEFAULT_DISPLAY_NAME,
       colorTheme: 'classic-green',
       feedbackColorScheme: 'standard',
+      displayMode: 'light',
     });
   });
 
@@ -25,12 +26,14 @@ describe('userSettingsService', () => {
       openAIApiKey: '',
       colorTheme: 'starry-blue',
       feedbackColorScheme: 'colorblind-blue-orange',
+      displayMode: 'light',
     });
 
     await expect(getUserSettings()).resolves.toMatchObject({
       displayName: 'Sophia',
       colorTheme: 'starry-blue',
       feedbackColorScheme: 'colorblind-blue-orange',
+      displayMode: 'light',
     });
   });
 
@@ -41,6 +44,7 @@ describe('userSettingsService', () => {
       displayName: DEFAULT_DISPLAY_NAME,
       colorTheme: 'classic-green',
       feedbackColorScheme: 'standard',
+      displayMode: 'light',
     });
   });
 
@@ -51,6 +55,7 @@ describe('userSettingsService', () => {
       openAIApiKey: ' test-key ',
       colorTheme: 'tech-purple',
       feedbackColorScheme: 'colorblind-blue-orange',
+      displayMode: 'light',
     });
 
     expect(vi.mocked(save)).toHaveBeenCalledWith(USER_SETTINGS_STORAGE_KEY, {
@@ -59,6 +64,7 @@ describe('userSettingsService', () => {
       openAIApiKey: 'test-key',
       colorTheme: 'tech-purple',
       feedbackColorScheme: 'colorblind-blue-orange',
+      displayMode: 'light',
     });
   });
 
@@ -69,6 +75,7 @@ describe('userSettingsService', () => {
       openAIApiKey: '',
       colorTheme: 'warm-sand',
       feedbackColorScheme: 'colorblind-blue-orange',
+      displayMode: 'light',
     });
 
     expect(vi.mocked(save)).toHaveBeenLastCalledWith(USER_SETTINGS_STORAGE_KEY, {
@@ -77,6 +84,7 @@ describe('userSettingsService', () => {
       openAIApiKey: '',
       colorTheme: 'warm-sand',
       feedbackColorScheme: 'colorblind-blue-orange',
+      displayMode: 'light',
     });
   });
 
@@ -87,6 +95,7 @@ describe('userSettingsService', () => {
       openAIApiKey: '',
       colorTheme: 'sakura-pink',
       feedbackColorScheme: 'standard',
+      displayMode: 'light',
     });
 
     expect(vi.mocked(save)).toHaveBeenLastCalledWith(USER_SETTINGS_STORAGE_KEY, {
@@ -95,6 +104,7 @@ describe('userSettingsService', () => {
       openAIApiKey: '',
       colorTheme: 'sakura-pink',
       feedbackColorScheme: 'standard',
+      displayMode: 'light',
     });
   });
 
@@ -113,6 +123,27 @@ describe('userSettingsService', () => {
       openAIApiKey: '',
       colorTheme: 'classic-green',
       feedbackColorScheme: 'standard',
+      displayMode: 'light',
     });
+  });
+
+  it.each(['dark', 'system'] as const)('reads and saves the %s preference with the same storage key', async (displayMode) => {
+    const settings = { displayName: 'Jimmy', colorTheme: 'aurora' as const, feedbackColorScheme: 'standard' as const, displayMode };
+    vi.mocked(load).mockResolvedValue(settings);
+    await expect(getUserSettings()).resolves.toMatchObject(settings);
+    await saveUserSettings(settings);
+    expect(save).toHaveBeenLastCalledWith(USER_SETTINGS_STORAGE_KEY, expect.objectContaining(settings));
+  });
+
+  it('adds light mode without changing a legacy theme or feedback selection', async () => {
+    vi.mocked(load).mockResolvedValue({ displayName: 'Jimmy', colorTheme: 'aurora', feedbackColorScheme: 'colorblind-blue-orange' });
+    await expect(getUserSettings()).resolves.toMatchObject({ colorTheme: 'aurora', feedbackColorScheme: 'colorblind-blue-orange', displayMode: 'light' });
+  });
+
+  it('safely reads malformed JSON and invalid display mode without overwriting saved data', async () => {
+    vi.mocked(load).mockRejectedValueOnce(new SyntaxError('Unexpected token'));
+    await expect(getUserSettings()).resolves.toMatchObject({ displayMode: 'light' });
+    vi.mocked(load).mockResolvedValue({ displayName: 'Jimmy', displayMode: 'automatic', colorTheme: 'tech-purple' });
+    await expect(getUserSettings()).resolves.toMatchObject({ displayMode: 'light', colorTheme: 'tech-purple' });
   });
 });

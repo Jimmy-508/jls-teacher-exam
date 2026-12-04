@@ -8,7 +8,7 @@ import {
   validateBackup,
 } from './backupRestoreService';
 import { JLS_IMPORTED_QUESTION_BANK_STORAGE_KEY } from './storageKeys';
-import { USER_SETTINGS_STORAGE_KEY } from './userSettingsService';
+import { USER_SETTINGS_STORAGE_KEY, getUserSettings } from './userSettingsService';
 import { load, remove, save } from './storageService';
 import type { JlsBackup } from '../types/JlsBackup';
 
@@ -82,6 +82,26 @@ describe('backupRestoreService', () => {
 
   it('formats backup filename', () => {
     expect(buildBackupFileName(new Date('2026-07-12T10:35:00'))).toBe('JLS_backup_2026-07-12_103500.json');
+  });
+
+  it.each(['light', 'dark', 'system'] as const)('backs up and restores %s without changing the backup version or key', async (displayMode) => {
+    const settings = { displayName: 'Jimmy', colorTheme: 'aurora', feedbackColorScheme: 'colorblind-blue-orange', displayMode };
+    vi.mocked(load).mockImplementation(async (key) => key === USER_SETTINGS_STORAGE_KEY ? settings : null);
+    const backup = await createJlsBackup();
+    expect(backup.backupVersion).toBe(2);
+    expect(backup.data.storage[USER_SETTINGS_STORAGE_KEY]).toEqual(settings);
+    expect(validateBackup(backup).isValid).toBe(true);
+    await restoreJlsBackup(backup);
+    expect(save).toHaveBeenCalledWith(USER_SETTINGS_STORAGE_KEY, settings);
+  });
+
+  it.each([1, 2] as const)('restores a version %s legacy appearance with light mode fallback', async (backupVersion) => {
+    const settings = { displayName: 'Jimmy', colorTheme: 'warm-sand', feedbackColorScheme: 'standard' };
+    const backup = { ...createBackup({ [USER_SETTINGS_STORAGE_KEY]: settings }), backupVersion };
+    vi.mocked(load).mockResolvedValue(settings);
+    await restoreJlsBackup(backup);
+    expect(save).toHaveBeenCalledWith(USER_SETTINGS_STORAGE_KEY, settings);
+    await expect(getUserSettings()).resolves.toMatchObject({ ...settings, displayMode: 'light' });
   });
 });
 
