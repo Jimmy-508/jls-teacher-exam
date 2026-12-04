@@ -9,6 +9,7 @@ import {
 } from './backupRestoreService';
 import { JLS_IMPORTED_QUESTION_BANK_STORAGE_KEY } from './storageKeys';
 import { USER_SETTINGS_STORAGE_KEY, getUserSettings } from './userSettingsService';
+import { DISPLAY_MODE_OPTIONS, FEEDBACK_COLOR_SCHEME_OPTIONS } from './appearanceService';
 import { load, remove, save } from './storageService';
 import type { JlsBackup } from '../types/JlsBackup';
 
@@ -82,6 +83,20 @@ describe('backupRestoreService', () => {
 
   it('formats backup filename', () => {
     expect(buildBackupFileName(new Date('2026-07-12T10:35:00'))).toBe('JLS_backup_2026-07-12_103500.json');
+  });
+
+  it.each(['cosmic-black', 'dubai-gold'] as const)('backs up and restores every %s appearance without changing the backup schema', async (colorTheme) => {
+    for (const mode of DISPLAY_MODE_OPTIONS) for (const feedback of FEEDBACK_COLOR_SCHEME_OPTIONS) {
+      const settings = { displayName: 'Jimmy', colorTheme, displayMode: mode.value, feedbackColorScheme: feedback.value };
+      vi.mocked(load).mockImplementation(async (key) => key === USER_SETTINGS_STORAGE_KEY ? settings : null);
+      const backup = await createJlsBackup();
+      expect(backup.backupVersion).toBe(2);
+      expect(validateBackup(backup).isValid).toBe(true);
+      expect(backup.data.storage[USER_SETTINGS_STORAGE_KEY]).toEqual(settings);
+      await restoreJlsBackup(backup);
+      expect(save).toHaveBeenLastCalledWith(USER_SETTINGS_STORAGE_KEY, settings);
+      await expect(getUserSettings()).resolves.toMatchObject(settings);
+    }
   });
 
   it.each(['light', 'dark', 'system'] as const)('backs up and restores %s without changing the backup version or key', async (displayMode) => {

@@ -6,7 +6,9 @@ export type ColorTheme =
   | 'sakura-pink'
   | 'graphite'
   | 'rainbow-candy'
-  | 'aurora';
+  | 'aurora'
+  | 'cosmic-black'
+  | 'dubai-gold';
 export type FeedbackColorScheme = 'standard' | 'colorblind-blue-orange';
 export type DisplayMode = 'light' | 'dark' | 'system';
 export type ResolvedDisplayMode = Exclude<DisplayMode, 'system'>;
@@ -44,6 +46,8 @@ export const COLOR_THEME_OPTIONS: Array<{
     swatches: ['#FF5A67', '#FFAE42', '#43C978', '#55A7FF'],
   },
   { value: 'aurora', label: '\u5317\u6975\u5149', swatches: ['#43D6C6', '#42B9E8', '#5D9CFA', '#9B7BF5'] },
+  { value: 'cosmic-black', label: '宇宙黑', swatches: ['#000000', '#1C1C1E', '#8E8E93', '#D1D5DB'] },
+  { value: 'dubai-gold', label: '杜拜金', swatches: ['#000000', '#1C1B18', '#B49250', '#E7CE94'] },
 ];
 
 export const FEEDBACK_COLOR_SCHEME_OPTIONS: Array<{
@@ -102,7 +106,8 @@ function applyResolvedDisplayMode(prefersDark?: boolean): void {
   const resolvedMode = resolveDisplayMode(currentDisplayMode, prefersDark);
   document.documentElement.dataset.jlsMode = resolvedMode;
   // This only changes browser chrome; the manifest and service worker stay intact.
-  document.querySelector?.('meta[name="theme-color"]')?.setAttribute('content', resolvedMode === 'dark' ? '#1b1f27' : '#1c6758');
+  const pureBlackTheme = ['cosmic-black', 'dubai-gold'].includes(document.documentElement.dataset.jlsTheme ?? '');
+  document.querySelector?.('meta[name="theme-color"]')?.setAttribute('content', resolvedMode === 'dark' ? (pureBlackTheme ? '#000000' : '#1b1f27') : '#1c6758');
 }
 
 export function applyAppearanceSettings(settings: Partial<AppearanceSettings> | undefined): void {

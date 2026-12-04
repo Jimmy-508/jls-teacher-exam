@@ -58,13 +58,13 @@ describe('SettingsPage appearance preview lifecycle', () => {
   function stored() { return JSON.parse(localStorage.getItem(USER_SETTINGS_STORAGE_KEY)!); }
   async function leave() { await act(async () => root.render(<div>Another page</div>)); }
 
-  it('renders display mode before eight themes and two feedback choices', async () => {
+  it('renders display mode before ten themes and two feedback choices', async () => {
     await mount();
     const group = container.querySelector('.display-mode-selector')!;
     expect(group.querySelectorAll('button')).toHaveLength(3);
     expect(group.querySelectorAll('svg')).toHaveLength(3);
     expect(group.querySelector('[data-display-mode="light"]')?.getAttribute('aria-pressed')).toBe('true');
-    expect(container.querySelectorAll('.appearance-option')).toHaveLength(10);
+    expect(container.querySelectorAll('.appearance-option')).toHaveLength(12);
     const html = container.innerHTML;
     expect(html.indexOf('display-mode-selector')).toBeLessThan(html.indexOf('appearance-color-theme-heading'));
     expect(html.indexOf('appearance-color-theme-heading')).toBeLessThan(html.indexOf('appearance-feedback-heading'));
@@ -73,7 +73,7 @@ describe('SettingsPage appearance preview lifecycle', () => {
   it('previews all dimensions and restores saved values on leaving without saving', async () => {
     await mount();
     await click('[data-display-mode="dark"]');
-    await click('#appearance-color-theme-heading + div button:last-child');
+    await click('#appearance-color-theme-heading + div button:nth-child(8)');
     await click('#appearance-feedback-heading + div button:last-child');
     expect(document.documentElement.dataset).toMatchObject({ jlsMode: 'dark', jlsTheme: 'aurora', jlsFeedback: 'colorblind-blue-orange' });
     expect(stored()).toEqual(saved);
@@ -84,7 +84,7 @@ describe('SettingsPage appearance preview lifecycle', () => {
   it('persists all three appearance fields only through save and restores them after remounting', async () => {
     await mount();
     await click('[data-display-mode="dark"]');
-    await click('#appearance-color-theme-heading + div button:last-child');
+    await click('#appearance-color-theme-heading + div button:nth-child(8)');
     await clickText('儲存外觀設定');
     expect(stored()).toMatchObject({ displayName: 'Jimmy', displayMode: 'dark', colorTheme: 'aurora' });
     await leave();
@@ -138,5 +138,39 @@ describe('SettingsPage appearance preview lifecycle', () => {
     await mount();
     expect(document.documentElement.dataset.jlsMode).toBe('light');
     expect(localStorage.getItem(USER_SETTINGS_STORAGE_KEY)).toBe('{bad json');
+  });
+
+  it.each([['cosmic-black', 9], ['dubai-gold', 10]] as const)('previews, saves, restores and resets %s independently of mode and feedback', async (colorTheme, position) => {
+    await mount();
+    const selector = `#appearance-color-theme-heading + div button:nth-child(${position})`;
+    await click(selector);
+    expect(document.documentElement.dataset).toMatchObject({ jlsTheme: colorTheme, jlsMode: 'light', jlsFeedback: 'standard' });
+    expect(stored()).toEqual(saved);
+    await leave();
+    expect(document.documentElement.dataset.jlsTheme).toBe('starry-blue');
+    await mount();
+    await click(selector);
+    await click('[data-display-mode="system"]');
+    await click('#appearance-feedback-heading + div button:last-child');
+    prefersDark = true;
+    await act(async () => listeners.forEach(listener => listener({ matches: true } as MediaQueryListEvent)));
+    expect(document.documentElement.dataset).toMatchObject({ jlsTheme: colorTheme, jlsMode: 'dark', jlsFeedback: 'colorblind-blue-orange' });
+    await clickText('儲存外觀設定');
+    expect(stored()).toMatchObject({ colorTheme, displayMode: 'system', feedbackColorScheme: 'colorblind-blue-orange' });
+    await leave();
+    await mount();
+    expect(container.querySelector(selector)?.getAttribute('aria-pressed')).toBe('true');
+    prefersDark = false;
+    await act(async () => listeners.forEach(listener => listener({ matches: false } as MediaQueryListEvent)));
+    expect(document.documentElement.dataset).toMatchObject({ jlsTheme: colorTheme, jlsMode: 'light' });
+    await clickText('恢復預設外觀');
+    expect(stored().colorTheme).toBe(colorTheme);
+    await leave();
+    expect(document.documentElement.dataset.jlsTheme).toBe(colorTheme);
+    await mount();
+    await clickText('恢復預設外觀');
+    await clickText('儲存外觀設定');
+    expect(stored()).toMatchObject({ colorTheme: 'classic-green', displayMode: 'light', feedbackColorScheme: 'standard' });
+    expect(listeners.size).toBe(1);
   });
 });

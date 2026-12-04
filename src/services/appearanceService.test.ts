@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  COLOR_THEME_OPTIONS,
+  DISPLAY_MODE_OPTIONS,
+  FEEDBACK_COLOR_SCHEME_OPTIONS,
   DEFAULT_COLOR_THEME,
   DEFAULT_FEEDBACK_COLOR_SCHEME,
   DEFAULT_DISPLAY_MODE,
@@ -23,6 +26,20 @@ describe('appearanceService', () => {
       feedbackColorScheme: DEFAULT_FEEDBACK_COLOR_SCHEME,
       displayMode: DEFAULT_DISPLAY_MODE,
     });
+  });
+
+  it('preserves the original order and appends the two neutral/metallic palettes', () => {
+    expect(COLOR_THEME_OPTIONS.map(option => option.value)).toEqual([
+      'classic-green', 'starry-blue', 'tech-purple', 'warm-sand', 'sakura-pink', 'graphite', 'rainbow-candy', 'aurora', 'cosmic-black', 'dubai-gold',
+    ]);
+    expect(COLOR_THEME_OPTIONS.slice(-2).map(option => option.swatches)).toEqual([
+      ['#000000', '#1C1C1E', '#8E8E93', '#D1D5DB'], ['#000000', '#1C1B18', '#B49250', '#E7CE94'],
+    ]);
+    expect(COLOR_THEME_OPTIONS.length * DISPLAY_MODE_OPTIONS.length * FEEDBACK_COLOR_SCHEME_OPTIONS.length).toBe(60);
+    for (const theme of COLOR_THEME_OPTIONS) for (const mode of DISPLAY_MODE_OPTIONS) for (const feedback of FEEDBACK_COLOR_SCHEME_OPTIONS) {
+      const settings = { colorTheme: theme.value, displayMode: mode.value, feedbackColorScheme: feedback.value };
+      expect(normalizeAppearanceSettings(settings)).toEqual(settings);
+    }
   });
 
   it('keeps valid theme and feedback choices', () => {
@@ -111,6 +128,22 @@ describe('display mode lifecycle', () => {
     system.change(false);
     expect(system.dataset.jlsMode).toBe('light');
     expect(system.setAttribute).toHaveBeenLastCalledWith('content', '#1c6758');
+  });
+
+  it.each(['cosmic-black', 'dubai-gold'] as const)('uses a black browser theme only in resolved dark %s', (colorTheme) => {
+    const system = mockSystem();
+    dispose = initializeAppearanceSettings({ colorTheme, displayMode: 'system', feedbackColorScheme: 'colorblind-blue-orange' });
+    expect(system.dataset).toEqual({ jlsTheme: colorTheme, jlsMode: 'light', jlsFeedback: 'colorblind-blue-orange' });
+    expect(system.setAttribute).toHaveBeenLastCalledWith('content', '#1c6758');
+    system.change(true);
+    expect(system.dataset.jlsMode).toBe('dark');
+    expect(system.dataset.jlsTheme).toBe(colorTheme);
+    expect(system.setAttribute).toHaveBeenLastCalledWith('content', '#000000');
+    applyAppearanceSettings({ colorTheme: 'aurora', displayMode: 'dark' });
+    expect(system.setAttribute).toHaveBeenLastCalledWith('content', '#1b1f27');
+    applyAppearanceSettings({ colorTheme, displayMode: 'light' });
+    system.change(true);
+    expect(system.dataset.jlsMode).toBe('light');
   });
 
   it('keeps manual mode fixed, then follows an unsaved system preview and restores saved mode', () => {

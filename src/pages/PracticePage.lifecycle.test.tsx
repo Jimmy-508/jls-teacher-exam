@@ -259,7 +259,7 @@ describe('PracticePage round progress lifecycle', () => {
     expect(session().mode).toBe('standard');
   });
 
-  it('preserves the entire round through manual and system mode changes from 15/15 to 0/15', async () => {
+  it.each(['aurora', 'cosmic-black', 'dubai-gold'] as const)('preserves the entire %s round through manual and system mode changes from 15/15 to 0/15', async (colorTheme) => {
     const listeners = new Set<(event: MediaQueryListEvent) => void>();
     let prefersDark = false;
     vi.stubGlobal('matchMedia', () => ({
@@ -281,7 +281,7 @@ describe('PracticePage round progress lifecycle', () => {
         const storage = JSON.stringify({ ...localStorage });
         await act(async () => {
           applyAppearanceSettings({ displayMode: answered % 2 ? 'light' : 'dark' });
-          applyAppearanceSettings({ displayMode: 'system', colorTheme: 'aurora' });
+          applyAppearanceSettings({ displayMode: 'system', colorTheme });
           prefersDark = !prefersDark;
           listeners.forEach((listener) => listener({ matches: prefersDark } as MediaQueryListEvent));
         });

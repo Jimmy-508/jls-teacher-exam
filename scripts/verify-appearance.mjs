@@ -1,11 +1,12 @@
 // Uses an existing Playwright installation; never downloads browsers or packages.
 // node scripts/verify-appearance.mjs --runtime <existing node_modules> --url <Vite URL>
 import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 
 const arg = (name, fallback) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? fallback : process.argv[i + 1]; };
 const require = createRequire(import.meta.url);
@@ -14,8 +15,13 @@ const dependency = (name) => require(runtime ? join(resolve(runtime), name) : na
 const { chromium } = dependency('playwright');
 const url = arg('url', 'http://127.0.0.1:5175/jls-teacher-exam/');
 const output = resolve(arg('output', 'work/dark-mode'));
+// Keep locked Chromium databases outside Vite's watched tree on Windows.
+// --profile-root can reuse a previously prepared, isolated update-test profile.
+const profileRoot = resolve(arg('profile-root', join(tmpdir(), `jls-appearance-${createHash('sha256').update(output).digest('hex').slice(0, 12)}`)));
 const phase = arg('phase', 'matrix');
-const themes = ['classic-green', 'starry-blue', 'tech-purple', 'warm-sand', 'sakura-pink', 'graphite', 'rainbow-candy', 'aurora'];
+const originalThemes = ['classic-green', 'starry-blue', 'tech-purple', 'warm-sand', 'sakura-pink', 'graphite', 'rainbow-candy', 'aurora'];
+const newThemes = ['cosmic-black', 'dubai-gold'];
+const themes = [...originalThemes, ...newThemes];
 const routes = [['today', '', '.today-header'], ['practice', 'practice', '.question-card'], ['knowledge', 'knowledge', '.knowledge-summary'], ['library', 'question-bank', '.question-bank-page'], ['settings', 'settings', '.settings-page']];
 const settingsKey = 'jls.userSettings.v1';
 mkdirSync(output, { recursive: true });
@@ -140,7 +146,8 @@ async function matrix() {
     }
     await context.close();
   }));
-  check('32 palette combinations across five pages at desktop and mobile sizes', { renders: report.matrix.length });
+  assert.equal(report.matrix.length, themes.length * 2 * 2 * routes.length * 2);
+  check('40 palette combinations across five pages at desktop and mobile sizes', { renders: report.matrix.length });
 }
 
 async function states() {
@@ -199,12 +206,12 @@ async function states() {
     const storage = await page.evaluate(() => JSON.stringify({ ...localStorage }));
     await page.evaluate(async dark => {
       const appearance = await import('/jls-teacher-exam/src/services/appearanceService.ts');
-      appearance.applyAppearanceSettings({ displayMode: dark ? 'dark' : 'light', colorTheme: 'aurora' });
+      appearance.applyAppearanceSettings({ displayMode: dark ? 'dark' : 'light', colorTheme: dark ? 'cosmic-black' : 'dubai-gold' });
     }, answered % 2 === 0);
     assert.deepEqual(await session(), previous);
     await page.evaluate(async () => {
       const appearance = await import('/jls-teacher-exam/src/services/appearanceService.ts');
-      appearance.applyAppearanceSettings({ displayMode: 'system', colorTheme: 'aurora' });
+      appearance.applyAppearanceSettings({ displayMode: 'system', colorTheme: 'dubai-gold' });
     });
     await page.emulateMedia({ colorScheme: answered % 2 ? 'light' : 'dark' });
     await page.waitForFunction(dark => document.documentElement.dataset.jlsMode === (dark ? 'dark' : 'light'), answered % 2 === 0);
@@ -284,7 +291,8 @@ async function states() {
 }
 
 async function lightRegression() {
-  const originalCss = execFileSync('git', ['show', '4187b70fb9113bb33e00ff7799fb4e27ebc6fe1f:src/styles.css'], { encoding: 'utf8' });
+  const baseline = arg('baseline', '734a9871f8344fc7cf1fa2cd79def6936f55055a');
+  const originalCss = execFileSync('git', ['show', `${baseline}:src/styles.css`], { encoding: 'utf8' });
   const { PNG } = dependency('pngjs');
   const pixelmatchModule = dependency('pixelmatch'); const pixelmatch = pixelmatchModule.default ?? pixelmatchModule;
   const folder = join(output, 'light-regression'); mkdirSync(folder, { recursive: true });
@@ -293,11 +301,11 @@ async function lightRegression() {
     const page = await context.newPage();
     await ready(page, routes[0]);
     const layout = () => page.evaluate(() => [...document.querySelectorAll('.app-main h1,.app-main button,.app-main > section > section,.bottom-nav')].filter(e => e.getBoundingClientRect().width).map(e => { const r = e.getBoundingClientRect(); return [e.tagName, e.className, ...['x', 'y', 'width', 'height'].map(k => Math.round(r[k] * 100) / 100)]; }));
-    for (const theme of themes) {
-      await apply(page, theme, 'light');
+    for (const theme of originalThemes) for (const mode of ['light', 'dark']) for (const feedback of ['standard', 'colorblind-blue-orange']) {
+      await apply(page, theme, mode, feedback);
       for (const route of routes) {
-        await ready(page, route); await apply(page, theme, 'light');
-        const name = `${size}-${theme}-${route[0]}`;
+        await ready(page, route); await apply(page, theme, mode, feedback);
+        const name = `${size}-${theme}-${mode}-${feedback}-${route[0]}`;
         const currentLayout = await layout();
         const current = await page.screenshot({ path: join(folder, `${name}-current.png`), fullPage: true, animations: 'disabled' });
         const currentCss = await page.evaluate(original => {
@@ -312,12 +320,14 @@ async function lightRegression() {
         const a = PNG.sync.read(current), b = PNG.sync.read(original);
         assert.equal(a.width, b.width); assert.equal(a.height, b.height);
         const changedPixels = pixelmatch(a.data, b.data, undefined, a.width, a.height, { threshold: .1 });
+        assert.equal(changedPixels, 0, `${name}: existing palette pixels changed`);
         report.lightRegression.push({ name, layoutIdentical: true, changedPixels, changedPercent: +(changedPixels / (a.width * a.height) * 100).toFixed(3) });
       }
     }
     await context.close();
   }
-  check('80 same-content light screenshot pairs retain identical layout; differences are contrast-only', { pairs: report.lightRegression.length, maximumChangedPercent: Math.max(...report.lightRegression.map(row => row.changedPercent)) });
+  assert.equal(report.lightRegression.length, 320);
+  check('320 existing palette screenshot pairs retain identical layout and pixels against the released dark-mode baseline', { baseline, pairs: report.lightRegression.length, maximumChangedPercent: Math.max(...report.lightRegression.map(row => row.changedPercent)) });
 }
 
 async function pdfAndPrint() {
@@ -326,8 +336,8 @@ async function pdfAndPrint() {
   await ready(page, routes[0]);
   const folder = join(output, 'pdf'); mkdirSync(folder, { recursive: true });
   const hashes = {};
-  for (const book of ['wrong', 'question']) for (const mode of ['light', 'dark']) {
-    await apply(page, 'aurora', mode, 'colorblind-blue-orange');
+  for (const theme of newThemes) for (const book of ['wrong', 'question']) for (const mode of ['light', 'dark']) {
+    await apply(page, theme, mode, 'colorblind-blue-orange');
     const result = await page.evaluate(async ({ book }) => {
       const { loadQuestions } = await import('/jls-teacher-exam/src/services/csvService.ts');
       const wrong = await import('/jls-teacher-exam/src/services/wrongQuestionExportService.ts');
@@ -346,12 +356,12 @@ async function pdfAndPrint() {
     const bytes = Buffer.from(result.data, 'base64');
     assert.ok(bytes.subarray(0, 5).toString() === '%PDF-');
     const hash = createHash('sha256').update(bytes).digest('hex');
-    hashes[`${book}-${mode}`] = hash;
-    writeFileSync(join(folder, `${book}-${mode}.pdf`), bytes);
-    check(`actual ${book} PDF export in ${mode} mode`, { sha256: hash, bytes: bytes.length, metadata: result.metadata, questionIds: result.questionIds, imageQuestions: result.imageQuestions });
+    hashes[`${theme}-${book}-${mode}`] = hash;
+    writeFileSync(join(folder, `${theme}-${book}-${mode}.pdf`), bytes);
+    check(`actual ${theme} ${book} PDF export in ${mode} mode`, { sha256: hash, bytes: bytes.length, metadata: result.metadata, questionIds: result.questionIds, imageQuestions: result.imageQuestions });
   }
-  assert.equal(hashes['wrong-light'], hashes['wrong-dark']);
-  assert.equal(hashes['question-light'], hashes['question-dark']);
+  for (const theme of newThemes) for (const book of ['wrong', 'question']) assert.equal(hashes[`${theme}-${book}-light`], hashes[`${theme}-${book}-dark`]);
+  for (const book of ['wrong', 'question']) assert.equal(hashes[`cosmic-black-${book}-dark`], hashes[`dubai-gold-${book}-dark`]);
   check('actual PDF bytes, image layout and pagination are identical across display modes');
   for (const theme of themes) {
     await ready(page, routes[4]);
@@ -366,9 +376,9 @@ async function pdfAndPrint() {
     assert.deepEqual(await computed(), fromDark);
     assert.notEqual(screenBackground, fromDark[0].background);
     check(`${theme} print palette matches light output`, { printBackground: fromDark[0].background });
-    if (theme === 'aurora') {
-      await page.screenshot({ path: join(output, 'print-preview-desktop.png'), fullPage: true });
-      await page.pdf({ path: join(folder, 'browser-print-preview.pdf'), format: 'A4', printBackground: true });
+    if (newThemes.includes(theme)) {
+      await page.screenshot({ path: join(output, `${theme}-print-preview-desktop.png`), fullPage: true });
+      await page.pdf({ path: join(folder, `${theme}-browser-print-preview.pdf`), format: 'A4', printBackground: true });
     }
     await page.emulateMedia({ media: 'screen' });
   }
@@ -376,6 +386,8 @@ async function pdfAndPrint() {
 }
 
 async function offline() {
+  const colorTheme = arg('theme', 'dubai-gold');
+  assert.ok(newThemes.includes(colorTheme));
   const productionUrl = arg('production-url', 'http://127.0.0.1:5176/jls-teacher-exam/');
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', reducedMotion: 'reduce' });
   let page = await context.newPage();
@@ -388,6 +400,7 @@ async function offline() {
   assert.equal(await page.locator('html').getAttribute('data-jls-mode'), 'light');
   check('production bootstrap keeps legacy users light on a dark system');
   await page.locator('.appearance-theme-card__summary').click();
+  await page.getByRole('button', { name: colorTheme === 'cosmic-black' ? /宇宙黑/ : /杜拜金/ }).click();
   await page.locator('[data-display-mode="system"]').click();
   await page.getByRole('button', { name: '儲存外觀設定', exact: true }).click();
   await page.waitForFunction(() => document.documentElement.dataset.jlsMode === 'dark');
@@ -398,6 +411,7 @@ async function offline() {
   const registration = await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return { scriptURL: r.active.scriptURL, scope: r.scope, count: (await navigator.serviceWorker.getRegistrations()).length }; });
   const stored = await page.evaluate(key => localStorage.getItem(key), settingsKey);
   assert.equal(JSON.parse(stored).displayMode, 'system');
+  assert.equal(JSON.parse(stored).colorTheme, colorTheme);
   await context.setOffline(true);
   await page.reload(); await page.waitForSelector('.settings-page');
   assert.equal(await page.locator('html').getAttribute('data-jls-mode'), 'dark');
@@ -435,13 +449,13 @@ async function offline() {
   await fallback.close();
 
   // Also restart the browser process with a dedicated persisted test profile.
-  const profile = join(output, 'pwa-test-profile');
+  const profile = join(profileRoot, 'pwa-test-profile');
   const launchPersistent = () => chromium.launchPersistentContext(profile, { channel: arg('channel', 'msedge'), headless: true, viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
   let persistent = await launchPersistent();
   try {
     let coldPage = await persistent.newPage();
     await coldPage.goto(`${productionUrl}#/settings`); await coldPage.waitForSelector('.settings-page');
-    await coldPage.evaluate(key => localStorage.setItem(key, JSON.stringify({ displayName: 'Jarvis', colorTheme: 'aurora', feedbackColorScheme: 'standard', displayMode: 'system' })), settingsKey);
+    await coldPage.evaluate(({ key, colorTheme }) => localStorage.setItem(key, JSON.stringify({ displayName: 'Jarvis', colorTheme, feedbackColorScheme: 'standard', displayMode: 'system' })), { key: settingsKey, colorTheme });
     await coldPage.evaluate(() => navigator.serviceWorker.ready);
     await coldPage.reload(); await coldPage.waitForFunction(() => !!navigator.serviceWorker.controller);
     await persistent.close();
@@ -451,9 +465,227 @@ async function offline() {
     await coldPage.goto(`${productionUrl}#/settings`); await coldPage.waitForSelector('.settings-page');
     assert.equal(await coldPage.locator('html').getAttribute('data-jls-mode'), 'dark');
     assert.equal(JSON.parse(await coldPage.evaluate(key => localStorage.getItem(key), settingsKey)).displayMode, 'system');
+    assert.equal(await coldPage.locator('html').getAttribute('data-jls-theme'), colorTheme);
     await coldPage.screenshot({ path: join(output, 'offline-browser-restart-mobile.png') });
     check('offline cold browser-process restart keeps the saved appearance and cached app in a dedicated persistent profile');
   } finally { await persistent.close(); }
+}
+
+async function blackGold() {
+  const { PNG } = dependency('pngjs');
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  page.on('pageerror', error => report.errors.push(String(error)));
+  await ready(page, routes[4]);
+  const folder = join(output, 'black-gold'); mkdirSync(folder, { recursive: true });
+  const samples = [], cards = [], comparisons = [];
+  for (const width of [320, 360, 390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of newThemes) for (const mode of ['light', 'dark']) for (const feedback of ['standard', 'colorblind-blue-orange']) {
+      await apply(page, theme, mode, feedback);
+      await page.reload(); await page.waitForSelector('.settings-page');
+      if (await page.locator('.appearance-theme-card__summary').getAttribute('aria-expanded') !== 'true') await page.locator('.appearance-theme-card__summary').click();
+      await page.mouse.move(1, 1);
+      await settle(page);
+      const label = `${width}-${theme}-${mode}-${feedback}`;
+      const inspected = await inspect(page);
+      report.contrastFailures.push(...inspected.failures.map(f => ({ label, ...f })));
+      report.controlFailures.push(...inspected.controls.filter(c => c.ratio < 3).map(c => ({ label, ...c })));
+      if (inspected.pageOverflow || inspected.overflow.length) report.overflow.push({ label, elements: inspected.overflow });
+      const positions = await page.locator('#appearance-color-theme-heading + div > button').evaluateAll(elements => elements.map(e => {
+        const r = e.getBoundingClientRect();
+        return { name: e.querySelector('.appearance-option__name').firstChild.textContent, x: r.x, y: r.y, width: r.width, height: r.height };
+      }));
+      assert.equal(positions.length, 10);
+      assert.deepEqual(positions.slice(-2).map(p => p.name), ['宇宙黑', '杜拜金']);
+      for (let i = 0; i < 10; i += 2) {
+        assert.equal(positions[i].y, positions[i + 1].y);
+        assert.ok(positions[i].x < positions[i + 1].x);
+      }
+      assert.equal(new Set(positions.map(p => p.y)).size, 5);
+      cards.push({ label, columns: 2, rows: 5 });
+      await page.screenshot({ path: join(folder, `settings-${label}.png`), fullPage: true, animations: 'disabled' });
+      if (feedback === 'standard' && [390, 1280].includes(width)) {
+        // Only the cropped documentation image hides the fixed bar; viewport
+        // screenshots and all layout/safe-area assertions keep it visible.
+        const cropStyle = '.bottom-nav { visibility: hidden !important; }';
+        await page.locator('[aria-labelledby="appearance-color-theme-heading"]').screenshot({ path: join(folder, `ten-themes-${width}-${theme}-${mode}.png`), animations: 'disabled', style: cropStyle });
+        const crop = await page.locator('.appearance-theme-card').screenshot({ path: join(folder, `card-${width}-${theme}-${mode}.png`), animations: 'disabled', style: cropStyle });
+        if (width === 390) comparisons.push({ theme, mode, bytes: crop });
+      }
+      if (mode !== 'dark') continue;
+      const computed = await page.evaluate(() => {
+        const s = selector => { const e = document.querySelector(selector), c = getComputedStyle(e); return { selector, background: c.backgroundColor, image: c.backgroundImage, color: c.color }; };
+        const glow = getComputedStyle(document.querySelector('.app-shell'), '::before');
+        return { surfaces: ['html', 'body', '.app-shell', '.bottom-nav'].map(s), glow: { content: glow.content, animation: glow.animationName }, themeColor: document.querySelector('meta[name="theme-color"]').content };
+      });
+      assert.ok(computed.surfaces.every(s => s.background === 'rgb(0, 0, 0)' && s.image === 'none'));
+      assert.ok(['none', 'normal'].includes(computed.glow.content));
+      assert.equal(computed.glow.animation, 'none');
+      assert.equal(computed.themeColor, '#000000');
+      for (const edge of ['top', 'bottom']) {
+        await page.evaluate(edge => scrollTo(0, edge === 'top' ? 0 : document.documentElement.scrollHeight), edge);
+        await settle(page);
+        const shot = await page.screenshot({ path: join(folder, `black-${label}-${edge}.png`), animations: 'disabled' });
+        const png = PNG.sync.read(shot);
+        const nav = await page.locator('.bottom-nav').boundingBox();
+        const points = [[1, 1], [1, Math.floor(png.height / 2)], [png.width - 2, Math.floor(png.height / 2)], [1, png.height - 2], [Math.floor(nav.x + 2), png.height - 2]];
+        const pixels = points.map(([x, y]) => ({ x, y, rgb: Array.from(png.data.subarray((y * png.width + x) * 4, (y * png.width + x) * 4 + 3)) }));
+        assert.ok(pixels.every(p => p.rgb.every(channel => channel === 0)), `${label} ${edge}: page is not pure black`);
+        samples.push({ label, edge, computed, pixels });
+      }
+    }
+  }
+  // A real rendered comparison, assembled from unmodified browser screenshots.
+  check('new themes use five two-column rows at 320, 360, 390 and 1280 pixels', { cases: cards.length });
+  check('pure-black html/body/shell/navigation and top/bottom screenshot pixels, without glow', { samples });
+  // Use actual UI actions for all 12 new settings combinations.
+  for (const theme of newThemes) for (const mode of ['light', 'dark', 'system']) for (const feedback of ['standard', 'colorblind-blue-orange']) {
+    await ready(page, routes[4]);
+    if (await page.locator('.appearance-theme-card__summary').getAttribute('aria-expanded') !== 'true') await page.locator('.appearance-theme-card__summary').click();
+    await page.getByRole('button', { name: theme === 'cosmic-black' ? /宇宙黑/ : /杜拜金/ }).click();
+    await page.locator(`[data-display-mode="${mode}"]`).click();
+    await page.locator('#appearance-feedback-heading + div > button').nth(feedback === 'standard' ? 0 : 1).click();
+    await page.getByRole('button', { name: '儲存外觀設定', exact: true }).click();
+    await page.reload(); await page.waitForSelector('.settings-page');
+    const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), settingsKey);
+    assert.deepEqual([saved.colorTheme, saved.displayMode, saved.feedbackColorScheme], [theme, mode, feedback]);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.waitForFunction(expected => document.documentElement.dataset.jlsMode === expected, mode === 'system' ? 'dark' : mode);
+    assert.equal(await page.locator('html').getAttribute('data-jls-mode'), mode === 'system' ? 'dark' : mode);
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.waitForFunction(expected => document.documentElement.dataset.jlsMode === expected, mode === 'system' ? 'light' : mode);
+    assert.equal(await page.locator('html').getAttribute('data-jls-mode'), mode === 'system' ? 'light' : mode);
+  }
+  check('all 12 new settings combinations persist through UI save/reload and follow the system independently');
+  // Additional actual Today / Practice screenshots for the two new themes.
+  for (const width of [390, 1280]) for (const theme of newThemes) for (const mode of ['light', 'dark']) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const route of routes.slice(0, 2)) {
+      await ready(page, route); await apply(page, theme, mode);
+      const bytes = await page.screenshot({ path: join(folder, `${width}-${theme}-${mode}-${route[0]}.png`), fullPage: true, animations: 'disabled' });
+      if (width === 390 && route[0] === 'today') comparisons.push({ theme, mode, bytes });
+    }
+  }
+  const tiles = comparisons.slice(-4).map(c => PNG.sync.read(c.bytes));
+  const tileWidth = Math.max(...tiles.map(t => t.width)), tileHeight = Math.max(...tiles.map(t => t.height));
+  const grid = new PNG({ width: tileWidth * 2, height: tileHeight * 2 }); grid.data.fill(245);
+  tiles.forEach((tile, i) => PNG.bitblt(tile, grid, 0, 0, tile.width, tile.height, (i % 2) * tileWidth, Math.floor(i / 2) * tileHeight));
+  writeFileSync(join(folder, 'four-appearances.png'), PNG.sync.write(grid));
+  await context.close();
+}
+
+// Run prepare-update before publishing, then public after Pages deploys.
+// Both use a dedicated test profile; real browser/user storage is never opened.
+async function publicRelease() {
+  const site = arg('public-url', 'https://jimmy-508.github.io/jls-teacher-exam/');
+  const profile = join(profileRoot, 'public-pwa-profile');
+  const context = await chromium.launchPersistentContext(profile, { channel: arg('channel', 'msedge'), headless: true, viewport: { width: 390, height: 844 }, colorScheme: 'dark', reducedMotion: 'reduce' });
+  try {
+    const page = await context.newPage();
+    page.on('pageerror', error => report.errors.push(String(error)));
+    if (phase === 'prepare-update') {
+      await page.goto(`${site}#/settings`); await page.waitForSelector('.settings-page');
+      await page.locator('.appearance-theme-card__summary').click();
+      assert.equal(await page.getByRole('button', { name: /宇宙黑|杜拜金/ }).count(), 0);
+      await page.getByRole('button', { name: /北極光/ }).click();
+      await page.locator('[data-display-mode="system"]').click();
+      await page.getByRole('button', { name: '儲存外觀設定', exact: true }).click();
+      await page.evaluate(() => navigator.serviceWorker.ready);
+      await page.reload(); await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+      await page.waitForSelector('.settings-page');
+      const before = await page.evaluate(() => ({ storage: { ...localStorage }, assets: [...document.querySelectorAll('script[src]')].map(e => e.src) }));
+      writeFileSync(join(output, 'update-before.json'), JSON.stringify(before, null, 2));
+      check('prepared the currently published eight-theme PWA with an active cached worker and saved appearance');
+      return;
+    }
+    const before = JSON.parse(readFileSync(join(output, 'update-before.json'), 'utf8'));
+    await page.goto(`${site}#/settings`); await page.waitForSelector('.settings-page');
+    await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
+    await page.getByRole('button', { name: '立即更新', exact: true }).first().waitFor({ timeout: 60000 });
+    await page.getByRole('button', { name: '立即更新', exact: true }).first().click();
+    await page.waitForFunction(previous => [...document.querySelectorAll('script[src]')].some(e => !previous.includes(e.src)), before.assets, { timeout: 60000 });
+    await page.waitForSelector('.settings-page');
+    const after = await page.evaluate(() => ({ storage: { ...localStorage }, assets: [...document.querySelectorAll('script[src]')].map(e => e.src) }));
+    assert.deepEqual(after.storage, before.storage, 'PWA update changed saved data');
+    assert.notDeepEqual(after.assets, before.assets);
+    check('existing public PWA found the update, used its original update button and loaded new assets without changing localStorage', { beforeAssets: before.assets, afterAssets: after.assets });
+    const index = await fetch(`${site}?release=${Date.now()}`);
+    assert.equal(index.status, 200);
+    const html = await index.text(), local = readFileSync('dist/index.html', 'utf8');
+    const resources = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map(m => m[1]);
+    const localResources = [...local.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map(m => m[1]);
+    assert.deepEqual(resources, localResources);
+    for (const resource of resources) {
+      const response = await fetch(new URL(resource, site)); assert.equal(response.status, 200);
+      const remoteHash = createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex');
+      const localHash = createHash('sha256').update(readFileSync(join('dist/assets', resource.split('/').pop()))).digest('hex');
+      assert.equal(remoteHash, localHash);
+      check('public resource exactly matches the release build', { resource, status: response.status, sha256: remoteHash });
+    }
+    await page.locator('.appearance-theme-card__summary').click();
+    assert.equal(await page.locator('#appearance-color-theme-heading + div > button').count(), 10);
+    // Exercise all 40 actual palettes through the public Settings UI.
+    for (const [i, theme] of themes.entries()) for (const mode of ['light', 'dark']) for (const feedback of ['standard', 'colorblind-blue-orange']) {
+      await page.locator('#appearance-color-theme-heading + div > button').nth(i).click();
+      await page.locator(`[data-display-mode="${mode}"]`).click();
+      await page.locator('#appearance-feedback-heading + div > button').nth(feedback === 'standard' ? 0 : 1).click();
+      assert.equal(await page.locator('html').getAttribute('data-jls-theme'), theme);
+      assert.equal(await page.locator('html').getAttribute('data-jls-mode'), mode);
+      assert.equal(await page.locator('html').getAttribute('data-jls-feedback'), feedback);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+      if (newThemes.includes(theme) && mode === 'dark') assert.equal(await page.locator('.app-shell').evaluate(e => getComputedStyle(e).backgroundColor), 'rgb(0, 0, 0)');
+    }
+    assert.deepEqual(await page.evaluate(() => ({ ...localStorage })), before.storage);
+    check('all 40 public palettes preview correctly; new themes have pure-black dark shells; preview leaves stored data intact');
+    for (const theme of newThemes) {
+      await page.getByRole('button', { name: theme === 'cosmic-black' ? /宇宙黑/ : /杜拜金/ }).click();
+      await page.locator('[data-display-mode="system"]').click();
+      await page.getByRole('button', { name: '儲存外觀設定', exact: true }).click();
+      await page.reload(); await page.waitForSelector('.settings-page');
+      assert.equal(await page.locator('html').getAttribute('data-jls-theme'), theme);
+      await page.emulateMedia({ colorScheme: 'light' });
+      await page.waitForFunction(() => document.documentElement.dataset.jlsMode === 'light');
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.waitForFunction(() => document.documentElement.dataset.jlsMode === 'dark');
+      await page.screenshot({ path: join(output, `public-${theme}.png`), fullPage: true });
+      await page.evaluate(() => navigator.serviceWorker.ready);
+      await context.setOffline(true);
+      await page.reload(); await page.waitForSelector('.settings-page');
+      assert.equal(await page.locator('html').getAttribute('data-jls-theme'), theme);
+      assert.equal(await page.locator('html').getAttribute('data-jls-mode'), 'dark');
+      await context.setOffline(false);
+      await page.locator('.appearance-theme-card__summary').click();
+    }
+    check('both new public themes persist, follow the system and reopen offline after the real PWA update');
+  } finally { await context.close(); }
+}
+
+async function safeArea() {
+  const { PNG } = dependency('pngjs');
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 47, bottom: 34, left: 0, right: 0 } });
+  const samples = [];
+  for (const theme of newThemes) for (const route of routes) {
+    await ready(page, route); await apply(page, theme, 'dark');
+    const nav = await page.locator('.bottom-nav').evaluate(e => ({ background: getComputedStyle(e).backgroundColor, bottomPadding: getComputedStyle(e).paddingBottom }));
+    assert.equal(nav.background, 'rgb(0, 0, 0)');
+    assert.equal(nav.bottomPadding, '44px');
+    for (const edge of ['top', 'bottom']) {
+      await page.evaluate(edge => scrollTo(0, edge === 'top' ? 0 : document.documentElement.scrollHeight), edge);
+      const shot = await page.screenshot({ path: join(output, `${theme}-${route[0]}-safe-area-${edge}.png`) });
+      const png = PNG.sync.read(shot);
+      const positions = [[1, 1], [1, png.height - 2], [195, png.height - 2]];
+      const pixels = positions.map(([x, y]) => Array.from(png.data.subarray((y * png.width + x) * 4, (y * png.width + x) * 4 + 3)));
+      assert.ok(pixels.every(rgb => rgb.every(channel => channel === 0)));
+      samples.push({ theme, page: route[0], edge, nav, pixels });
+    }
+  }
+  check('Chromium safe-area emulation adds 34px bottom inset; both black themes remain black on all five pages and scroll edges', { samples });
+  check('OS status bars, iOS rubber-band overscroll and installed-PWA splash are outside this desktop emulation');
+  await context.close();
 }
 
 async function edges() {
@@ -583,6 +815,9 @@ try {
   else if (phase === 'offline') await offline();
   else if (phase === 'edges') await edges();
   else if (phase === 'motion') await motion();
+  else if (phase === 'black-gold') await blackGold();
+  else if (phase === 'prepare-update' || phase === 'public') await publicRelease();
+  else if (phase === 'safe-area') await safeArea();
   else throw new Error(`Unknown phase: ${phase}`);
 } catch (error) { report.errors.push(error.stack || String(error)); process.exitCode = 1; }
 finally {

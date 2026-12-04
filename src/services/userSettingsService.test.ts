@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { load, save } from './storageService';
+import { COLOR_THEME_OPTIONS, DISPLAY_MODE_OPTIONS, FEEDBACK_COLOR_SCHEME_OPTIONS } from './appearanceService';
 import { DEFAULT_DISPLAY_NAME, USER_SETTINGS_STORAGE_KEY, getUserSettings, saveUserSettings } from './userSettingsService';
 
 vi.mock('./storageService', () => ({
@@ -8,6 +9,15 @@ vi.mock('./storageService', () => ({
 }));
 
 describe('userSettingsService', () => {
+  it('round trips all 60 theme/mode/feedback settings without adding storage keys', async () => {
+    for (const theme of COLOR_THEME_OPTIONS) for (const mode of DISPLAY_MODE_OPTIONS) for (const feedback of FEEDBACK_COLOR_SCHEME_OPTIONS) {
+      const settings = { displayName: 'Jimmy', colorTheme: theme.value, displayMode: mode.value, feedbackColorScheme: feedback.value };
+      vi.mocked(load).mockResolvedValue(settings);
+      await expect(getUserSettings()).resolves.toMatchObject(settings);
+      await saveUserSettings(settings);
+      expect(save).toHaveBeenLastCalledWith(USER_SETTINGS_STORAGE_KEY, expect.objectContaining(settings));
+    }
+  });
   it('uses Jarvis and default appearance when no settings have been saved', async () => {
     vi.mocked(load).mockResolvedValue(null);
 
