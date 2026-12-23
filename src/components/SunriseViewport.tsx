@@ -63,6 +63,35 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
 
   if (failed) return null;
 
+  function notifyFullscreen(value: boolean) {
+    frameRef.current?.contentWindow?.postMessage(
+      { type: 'sunrise-fullscreen', value },
+      '*',
+    );
+  }
+
+  useEffect(() => {
+    function onMessage(event: MessageEvent) {
+      if (event.data?.type === 'sunrise-exit-fullscreen') {
+        setOverlay(false);
+        if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+      }
+    }
+    function onFullscreenChange() {
+      notifyFullscreen(Boolean(document.fullscreenElement));
+    }
+    window.addEventListener('message', onMessage);
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => {
+      window.removeEventListener('message', onMessage);
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    notifyFullscreen(overlay);
+  }, [overlay]);
+
   async function enterFullscreen() {
     const wrapper = wrapperRef.current;
     if (!wrapper) return;
