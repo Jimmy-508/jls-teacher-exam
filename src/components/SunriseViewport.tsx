@@ -70,8 +70,19 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
     );
   }
 
+  // 標籤跟隨功能列：全螢幕且功能列喚醒時，把功能列高度傳給 embed，
+  // 標籤即時滑到功能列上方；功能列滑出就滑回原位，不固定保留高度。
+  function notifyNav() {
+    const fullscreen = document.body.classList.contains('sunrise-fullscreen');
+    const wake = document.body.classList.contains('sunrise-nav-wake');
+    const nav = document.querySelector('.bottom-nav');
+    const lift = fullscreen && wake && nav ? nav.getBoundingClientRect().height : 0;
+    frameRef.current?.contentWindow?.postMessage({ type: 'sunrise-nav', lift }, '*');
+  }
+
   useEffect(() => {
     function onMessage(event: MessageEvent) {
+      if (event.data?.type === 'embed-ready') notifyNav();
       if (event.data?.type === 'sunrise-wake') wakeNav();
       if (event.data?.type === 'sunrise-exit-fullscreen') {
         setOverlay(false);
@@ -82,20 +93,27 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
       const active = Boolean(document.fullscreenElement);
       notifyFullscreen(active);
       document.body.classList.toggle('sunrise-fullscreen', active);
+      notifyNav();
     }
     let wakeTimer: number | undefined;
     function wakeNav() {
       document.body.classList.add('sunrise-nav-wake');
+      notifyNav();
       window.clearTimeout(wakeTimer);
-      wakeTimer = window.setTimeout(() => document.body.classList.remove('sunrise-nav-wake'), 3500);
+      wakeTimer = window.setTimeout(() => {
+        document.body.classList.remove('sunrise-nav-wake');
+        notifyNav();
+      }, 3500);
     }
     window.addEventListener('pointerdown', wakeNav);
     window.addEventListener('message', onMessage);
+    window.addEventListener('resize', notifyNav);
     document.addEventListener('fullscreenchange', onFullscreenChange);
     return () => {
       window.removeEventListener('message', onMessage);
       document.removeEventListener('fullscreenchange', onFullscreenChange);
       window.removeEventListener('pointerdown', wakeNav);
+      window.removeEventListener('resize', notifyNav);
       document.body.classList.remove('sunrise-fullscreen', 'sunrise-nav-wake');
     };
   }, []);
@@ -103,6 +121,7 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
   useEffect(() => {
     notifyFullscreen(overlay);
     document.body.classList.toggle('sunrise-fullscreen', overlay);
+    notifyNav();
   }, [overlay]);
 
   async function enterFullscreen() {
