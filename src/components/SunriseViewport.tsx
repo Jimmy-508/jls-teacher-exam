@@ -72,6 +72,7 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
 
   useEffect(() => {
     function onMessage(event: MessageEvent) {
+      if (event.data?.type === 'sunrise-wake') wakeNav();
       if (event.data?.type === 'sunrise-exit-fullscreen') {
         setOverlay(false);
         if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
@@ -82,9 +83,11 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
       notifyFullscreen(active);
       document.body.classList.toggle('sunrise-fullscreen', active);
     }
+    let wakeTimer: number | undefined;
     function wakeNav() {
       document.body.classList.add('sunrise-nav-wake');
-      window.setTimeout(() => document.body.classList.remove('sunrise-nav-wake'), 3500);
+      window.clearTimeout(wakeTimer);
+      wakeTimer = window.setTimeout(() => document.body.classList.remove('sunrise-nav-wake'), 3500);
     }
     window.addEventListener('pointerdown', wakeNav);
     window.addEventListener('message', onMessage);
@@ -129,16 +132,7 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
         allow="fullscreen"
         onError={() => setFailed(true)}
       />
-      {overlay ? (
-        <button
-          type="button"
-          className="sunrise-viewport__exit"
-          aria-label="離開全螢幕"
-          onClick={() => setOverlay(false)}
-        >
-          ✕
-        </button>
-      ) : (
+      {!overlay && (
         <button
           type="button"
           className="sunrise-viewport__fullscreen"

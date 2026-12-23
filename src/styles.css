@@ -2724,6 +2724,6 @@ html[data-jls-theme='aurora'] .familiarity-level-bar__track span {
 .sunrise-viewport:fullscreen{aspect-ratio:auto;border-radius:0;margin:0}
 .sunrise-viewport--overlay{position:fixed;inset:0;z-index:9999;aspect-ratio:auto;border-radius:0;margin:0}
 
-body.sunrise-fullscreen .bottom-nav{transform:translateY(110%);transition:transform .5s ease;pointer-events:none}
+body.sunrise-fullscreen .bottom-nav{transform:translateY(110%);transition:transform .5s ease;pointer-events:none;z-index:10000}
 body.sunrise-fullscreen.sunrise-nav-wake .bottom-nav{transform:translateY(0);pointer-events:auto}
 .bottom-nav{transition:transform .5s ease}
