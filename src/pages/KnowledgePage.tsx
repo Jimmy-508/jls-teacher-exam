@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import FamiliarityLevelBar from '../components/FamiliarityLevelBar';
+import SunriseViewport from '../components/SunriseViewport';
 import { compareJlsSubjects, normalizeSubjectName } from '../constants/subjectOrder';
 import { loadQuestions } from '../services/csvService';
 import { LEARNING_RECORDS_STORAGE_KEY } from '../services/learningEngine';
@@ -83,6 +84,8 @@ export default function KnowledgePage() {
       <header className="page-header">
         <h1>Knowledge</h1>
       </header>
+
+      <SunriseViewport averageFamiliarity={averageFamiliarity} />
 
       <KnowledgeSummary
         averageFamiliarity={averageFamiliarity}
