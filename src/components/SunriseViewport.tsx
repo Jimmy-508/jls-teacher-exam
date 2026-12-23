@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { familiarityToLevel } from './FamiliarityLevelBar';
 
 const UNLOCKED_KEY = 'jls-sunrise-unlocked-level';
-const SUNRISE_URL = 'https://jimmy-508.github.io/J-Earth/';
+const SUNRISE_URL = 'https://jimmy-508.github.io/J-Cosmos/embed.html';
 
 function readUnlockedLevel(currentLevel: number): number {
   try {
@@ -40,7 +40,7 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
   }, [level]);
 
   const src = useMemo(
-    () => `${SUNRISE_URL}?embed=1&level=${unlockedLevel}&aurora=${themeAuroraColor()}`,
+    () => `${SUNRISE_URL}?level=${unlockedLevel}&aurora=${themeAuroraColor()}`,
     [unlockedLevel],
   );
 
@@ -78,18 +78,28 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
       }
     }
     function onFullscreenChange() {
-      notifyFullscreen(Boolean(document.fullscreenElement));
+      const active = Boolean(document.fullscreenElement);
+      notifyFullscreen(active);
+      document.body.classList.toggle('sunrise-fullscreen', active);
     }
+    function wakeNav() {
+      document.body.classList.add('sunrise-nav-wake');
+      window.setTimeout(() => document.body.classList.remove('sunrise-nav-wake'), 3500);
+    }
+    window.addEventListener('pointerdown', wakeNav);
     window.addEventListener('message', onMessage);
     document.addEventListener('fullscreenchange', onFullscreenChange);
     return () => {
       window.removeEventListener('message', onMessage);
       document.removeEventListener('fullscreenchange', onFullscreenChange);
+      window.removeEventListener('pointerdown', wakeNav);
+      document.body.classList.remove('sunrise-fullscreen', 'sunrise-nav-wake');
     };
   }, []);
 
   useEffect(() => {
     notifyFullscreen(overlay);
+    document.body.classList.toggle('sunrise-fullscreen', overlay);
   }, [overlay]);
 
   async function enterFullscreen() {
