@@ -1,5 +1,6 @@
 // 問候語依本地時間判定時段（產品行為）；本檔案的測試時間以 +08:00 撰寫，
 // 故固定測試程序時區為 Asia/Taipei，避免在 UTC 的 CI 機器上因時段不同而失敗。
+// @ts-expect-error 本專案未包含 Node 型別；此行只在測試程序內固定時區。
 process.env.TZ = 'Asia/Taipei';
 
 import { describe, expect, it } from 'vitest';
