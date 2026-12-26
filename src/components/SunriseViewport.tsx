@@ -4,6 +4,33 @@ import { familiarityToLevel } from './FamiliarityLevelBar';
 const UNLOCKED_KEY = 'jls-sunrise-unlocked-level';
 const SUNRISE_URL = 'https://jimmy-508.github.io/J-Cosmos/embed.html';
 
+// 觀景窗開場影片（Lv10 限定、一天一次）：影片串流自 J-Space 已上線的檔案，
+// 蓋在觀景窗上陪 J-Cosmos 載入，播完或跳過才淡出揭曉。機制同 J-Space 開場。
+const INTRO_BASE = 'https://jimmy-508.github.io/J-Space/intro/';
+const INTRO_WIDE = ['virgo-wide-sailormoon.mp4', 'virgo-wide-standard.mp4', 'ad-wide-35.mp4', 'ad-wide-30.mp4'];
+const INTRO_PORTRAIT = ['virgo-portrait.mp4', 'ad-portrait.mp4'];
+const INTRO_DATE_KEY = 'jls-intro-date';
+
+function localToday(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+// 回傳要播的影片網址；不該播時回傳 null。觸發當下就記下日期，播到一半離開也不重播。
+function pickIntroVideo(unlockedLevel: number): string | null {
+  if (unlockedLevel < 10) return null;
+  try {
+    if (window.localStorage.getItem(INTRO_DATE_KEY) === localToday()) return null;
+    window.localStorage.setItem(INTRO_DATE_KEY, localToday());
+  } catch {
+    return null;
+  }
+  const pool = window.innerWidth >= window.innerHeight ? INTRO_WIDE : INTRO_PORTRAIT;
+  return INTRO_BASE + pool[Math.floor(Math.random() * pool.length)];
+}
+
 function readUnlockedLevel(currentLevel: number): number {
   try {
     const stored = Number(window.localStorage.getItem(UNLOCKED_KEY) ?? 0);
@@ -32,12 +59,77 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
   const [unlockedLevel, setUnlockedLevel] = useState(level);
   const [failed, setFailed] = useState(false);
   const [overlay, setOverlay] = useState(false);
+  const [introSrc, setIntroSrc] = useState<string | null>(null);
+  const [introLeaving, setIntroLeaving] = useState(false);
+  const [introMuted, setIntroMuted] = useState(true);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const introPickedRef = useRef(false);
+  const introLeavingRef = useRef(false);
+  const finishIntroRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     setUnlockedLevel(readUnlockedLevel(level));
   }, [level]);
+
+  // 等級確定後判斷一次開場影片；有抽到才佔用今天的次數。
+  useEffect(() => {
+    if (introPickedRef.current) return;
+    const src = pickIntroVideo(unlockedLevel);
+    if (src) {
+      introPickedRef.current = true;
+      setIntroSrc(src);
+    }
+  }, [unlockedLevel]);
+
+  function finishIntro() {
+    if (introLeavingRef.current) return;
+    introLeavingRef.current = true;
+    setIntroLeaving(true);
+    window.setTimeout(() => {
+      setIntroSrc(null);
+      setIntroLeaving(false);
+      introLeavingRef.current = false;
+    }, 650);
+  }
+
+  useEffect(() => {
+    finishIntroRef.current = finishIntro;
+  });
+
+  // 退場看門狗：被自動播放擋下、8 秒未開播、中途卡住超過 12 秒，一律直接揭曉。
+  useEffect(() => {
+    if (!introSrc) return;
+    const video = videoRef.current;
+    if (!video) return;
+    video.muted = true;
+    let stallTimer: number | undefined;
+    const startTimer = window.setTimeout(() => {
+      if (video.currentTime < 0.1) finishIntroRef.current();
+    }, 8000);
+    const onWaiting = () => {
+      window.clearTimeout(stallTimer);
+      stallTimer = window.setTimeout(() => finishIntroRef.current(), 12000);
+    };
+    const onPlaying = () => window.clearTimeout(stallTimer);
+    video.addEventListener('waiting', onWaiting);
+    video.addEventListener('playing', onPlaying);
+    const playResult = video.play();
+    if (playResult) playResult.catch(() => finishIntroRef.current());
+    return () => {
+      window.clearTimeout(startTimer);
+      window.clearTimeout(stallTimer);
+      video.removeEventListener('waiting', onWaiting);
+      video.removeEventListener('playing', onPlaying);
+    };
+  }, [introSrc]);
+
+  function toggleIntroSound() {
+    const next = !introMuted;
+    setIntroMuted(next);
+    if (videoRef.current) videoRef.current.muted = next;
+  }
 
   const src = useMemo(
     () => `${SUNRISE_URL}?level=${unlockedLevel}&aurora=${themeAuroraColor()}`,
@@ -54,6 +146,14 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
           { type: visible ? 'resume' : 'pause' },
           '*',
         );
+        const video = wrapper.querySelector('video');
+        if (video) {
+          if (visible) {
+            void video.play().catch(() => undefined);
+          } else {
+            video.pause();
+          }
+        }
       },
       { threshold: 0.05 },
     );
@@ -151,6 +251,50 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
         allow="fullscreen"
         onError={() => setFailed(true)}
       />
+      {introSrc && (
+        <div className={`sunrise-intro${introLeaving ? ' sunrise-intro--leaving' : ''}`}>
+          <video
+            ref={videoRef}
+            src={introSrc}
+            autoPlay
+            muted
+            playsInline
+            onEnded={finishIntro}
+            onError={finishIntro}
+          />
+          <button
+            type="button"
+            className="sunrise-intro__btn sunrise-intro__btn--sound"
+            aria-label={introMuted ? '開啟聲音' : '關閉聲音'}
+            onClick={toggleIntroSound}
+          >
+            {introMuted ? (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M11 5 6 9H3v6h3l5 4V5z" />
+                <line x1="16" y1="9" x2="22" y2="15" />
+                <line x1="22" y1="9" x2="16" y2="15" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M11 5 6 9H3v6h3l5 4V5z" />
+                <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+                <path d="M18.6 5.4a9.2 9.2 0 0 1 0 13.2" />
+              </svg>
+            )}
+          </button>
+          <button
+            type="button"
+            className="sunrise-intro__btn sunrise-intro__btn--skip"
+            aria-label="跳過"
+            onClick={finishIntro}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M6 5l8 7-8 7V5z" />
+              <line x1="18" y1="5" x2="18" y2="19" />
+            </svg>
+          </button>
+        </div>
+      )}
       {!overlay && (
         <button
           type="button"
