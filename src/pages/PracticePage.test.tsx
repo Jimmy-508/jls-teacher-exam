@@ -1073,7 +1073,8 @@ describe('PracticePage controls', () => {
 
     expect(html).toContain('作答回饋參考');
     expect(html.indexOf('作答回饋參考')).toBeLessThan(html.indexOf('參考答案'));
-    expect(html.match(/參考答案/g)).toHaveLength(1);
+    // 數區塊不數文字：參考答案的本文（fixture 為「非選參考答案內容」）本身也含「參考答案」字樣。
+    expect(html.match(/reference-answer-panel/g)).toHaveLength(1);
   });
 
   it('builds essay result state from average smart feedback levels', () => {

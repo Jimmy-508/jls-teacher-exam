@@ -79,7 +79,8 @@ describe('KnowledgePage', () => {
     expect(html).toContain('教育哲學');
     expect(html).toContain('3');
     expect(html).toContain('Lv. 50');
-    expect(html.match(/平均熟悉度/g)).toHaveLength(1);
+    // 只數可見的標籤文字；aria-label 屬性是輔助用途，不計入（每條熟悉度列另有 2 個 aria-label）。
+    expect(html.match(/<span>平均熟悉度<\/span>/g)).toHaveLength(1);
     expect(html).not.toContain('familiarity-level-bar__ticks');
   });
 

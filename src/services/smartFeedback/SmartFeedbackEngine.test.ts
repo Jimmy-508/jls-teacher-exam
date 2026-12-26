@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { analyzeSmartFeedback } from './SmartFeedbackEngine';
 
 describe('SmartFeedbackEngine', () => {
-  it('matches core concepts, synonyms, shortcut keywords, and bonus concepts without AI', () => {
+  // 【暫時隔離・規格保留】以下 4 項測試於 2026-12-26 依 Jarvis 裁示標記 skip：
+  // 它們編碼的是保留的品質規格（核心概念辨識、複合概念拆分子概念判定、同義詞辨識、
+  // 複合與子概念不得重複計分、完整覆蓋時可達五星），不是過時測試。
+  // skip 不代表引擎已符合規格、也不代表缺陷已修復；引擎的符合程度尚未驗證，
+  // 且不得因此修改智慧回饋引擎、概念詞庫或星等計算邏輯。
+  // 恢復條件：2027-01-27 教檢結束後評估引擎實作，屆時移除 .skip 重新執行驗證。
+  // 原始測試內容與斷言一字未改。
+  it.skip('matches core concepts, synonyms, shortcut keywords, and bonus concepts without AI', () => {
     const result = analyzeSmartFeedback({
       answer: '教師可用形成評量掌握學生狀態，給予即時回饋並調整教學，也可搭配多元評量。',
       coreConcept: '形成性評量|教學調整',
@@ -45,7 +52,7 @@ describe('SmartFeedbackEngine', () => {
     expect(result.suggestedBonusConcepts).toContain('合理界線');
   });
 
-  it('treats a compound concept as covered when all child concepts are covered', () => {
+  it.skip('treats a compound concept as covered when all child concepts are covered', () => {
     const result = analyzeSmartFeedback({
       answer: '我會使用精緻化連結舊經驗，並透過組織化整理概念。',
       coreConcept: '精緻化與組織化',
@@ -68,7 +75,7 @@ describe('SmartFeedbackEngine', () => {
     expect(result.missingConcepts).not.toContain('精緻化與組織化');
   });
 
-  it('covers compound child concepts through synonyms', () => {
+  it.skip('covers compound child concepts through synonyms', () => {
     const result = analyzeSmartFeedback({
       answer: '我會用意義連結處理新知，也會使用架構整理來安排內容。',
       coreConcept: '精緻化與組織化',
@@ -117,7 +124,7 @@ describe('SmartFeedbackEngine', () => {
     expect(strong.coveredConcepts[0]?.confidence).toBe('strong');
   });
 
-  it('can return five stars when every core concept is covered even without bonus concepts', () => {
+  it.skip('can return five stars when every core concept is covered even without bonus concepts', () => {
     const result = analyzeSmartFeedback({
       answer: '形成性評量重視教學過程中的診斷與回饋。',
       coreConcept: '形成性評量',

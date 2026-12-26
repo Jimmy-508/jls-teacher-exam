@@ -136,7 +136,8 @@ describe('questionBankImportService', () => {
   it('reads the actual built-in v5.0 ZIP and preserves option image assets for 110 Chinese question 32', async () => {
     // @ts-expect-error Vitest runs this integration check in Node, but this project does not include Node types.
     const { readFileSync } = await import('node:fs');
-    const zipBytes = readFileSync('JLS_094_115_v5.0.zip');
+    // 正式內建題庫的來源是 public/（app 實際出貨的那份）；先前指向 repo 根目錄，檔案不存在。
+    const zipBytes = readFileSync('public/JLS_094_115_v5.0.zip');
     const result = await readQuestionBankImportFile(
       new File([toArrayBuffer(new Uint8Array(zipBytes))], 'JLS_094_115_v5.0.zip', { type: 'application/zip' }),
     );
