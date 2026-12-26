@@ -7,8 +7,8 @@ const SUNRISE_URL = 'https://jimmy-508.github.io/J-Cosmos/embed.html';
 // 觀景窗開場影片（Lv10 限定、一天一次）：影片串流自 J-Space 已上線的檔案，
 // 蓋在觀景窗上陪 J-Cosmos 載入，播完或跳過才淡出揭曉。機制同 J-Space 開場。
 const INTRO_BASE = 'https://jimmy-508.github.io/J-Space/intro/';
+// 觀景窗是橫條，照觀景窗的形狀選片，一律用橫向池（直式影片在橫條裡會被裁到只剩中間）。
 const INTRO_WIDE = ['virgo-wide-sailormoon.mp4', 'virgo-wide-standard.mp4', 'ad-wide-35.mp4', 'ad-wide-30.mp4'];
-const INTRO_PORTRAIT = ['virgo-portrait.mp4', 'ad-portrait.mp4'];
 const INTRO_DATE_KEY = 'jls-intro-date';
 
 function localToday(): string {
@@ -27,8 +27,7 @@ function pickIntroVideo(unlockedLevel: number): string | null {
   } catch {
     return null;
   }
-  const pool = window.innerWidth >= window.innerHeight ? INTRO_WIDE : INTRO_PORTRAIT;
-  return INTRO_BASE + pool[Math.floor(Math.random() * pool.length)];
+  return INTRO_BASE + INTRO_WIDE[Math.floor(Math.random() * INTRO_WIDE.length)];
 }
 
 function readUnlockedLevel(currentLevel: number): number {
@@ -62,6 +61,7 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
   const [introSrc, setIntroSrc] = useState<string | null>(null);
   const [introLeaving, setIntroLeaving] = useState(false);
   const [introMuted, setIntroMuted] = useState(true);
+  const [fsActive, setFsActive] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -192,6 +192,7 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
     function onFullscreenChange() {
       const active = Boolean(document.fullscreenElement);
       notifyFullscreen(active);
+      setFsActive(active);
       document.body.classList.toggle('sunrise-fullscreen', active);
       notifyNav();
     }
@@ -220,9 +221,16 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
 
   useEffect(() => {
     notifyFullscreen(overlay);
+    setFsActive(overlay);
     document.body.classList.toggle('sunrise-fullscreen', overlay);
     notifyNav();
   }, [overlay]);
+
+  // 影片全螢幕時的 ×：跟 J-Cosmos 的 × 一樣只退出全螢幕，影片回小窗繼續播。
+  function exitIntroFullscreen() {
+    setOverlay(false);
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+  }
 
   async function enterFullscreen() {
     const wrapper = wrapperRef.current;
@@ -282,6 +290,19 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
               </svg>
             )}
           </button>
+          {fsActive && (
+            <button
+              type="button"
+              className="sunrise-intro__btn sunrise-intro__btn--close"
+              aria-label="退出全螢幕"
+              onClick={exitIntroFullscreen}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <line x1="6" y1="6" x2="18" y2="18" />
+                <line x1="18" y1="6" x2="6" y2="18" />
+              </svg>
+            </button>
+          )}
           <button
             type="button"
             className="sunrise-intro__btn sunrise-intro__btn--skip"

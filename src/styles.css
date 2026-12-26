@@ -2736,6 +2736,11 @@ body.sunrise-fullscreen .sunrise-intro__btn{width:48px;height:48px}
 body.sunrise-fullscreen .sunrise-intro__btn svg{width:24px;height:24px}
 body.sunrise-fullscreen .sunrise-intro__btn--sound{top:16px;right:76px}
 body.sunrise-fullscreen .sunrise-intro__btn--skip{bottom:16px;right:16px}
+body.sunrise-fullscreen .sunrise-intro__btn--close{top:16px;right:16px}
+/* 全螢幕直向：保完整畫面（上下黑邊），不裁左右 */
+@media (orientation:portrait){
+  body.sunrise-fullscreen .sunrise-intro video{object-fit:contain}
+}
 
 body.sunrise-fullscreen .bottom-nav{transform:translateY(110%);transition:transform .5s ease;pointer-events:none;z-index:10000}
 body.sunrise-fullscreen.sunrise-nav-wake .bottom-nav{transform:translateY(0);pointer-events:auto}
