@@ -71,11 +71,20 @@ export function getTodayFocus(
   }
 
   const selectedTheme = selectLeastPracticedTheme(themesWithQuestions, random);
+  const lowestPracticeCount = Math.min(...themesWithQuestions.map((item) => item.stats.practiceCount));
   return toTodayFocus(
     selectedTheme.theme,
     selectedTheme.questionIds,
-    selectedTheme.stats.practiceCount === 0 ? '尚未練習' : '目前練習次數最少',
+    getTodayFocusReason(selectedTheme.stats.practiceCount, lowestPracticeCount),
   );
+}
+
+function getTodayFocusReason(practiceCount: number, lowestPracticeCount: number): string {
+  if (practiceCount === 0) {
+    return '尚未練習';
+  }
+
+  return practiceCount === lowestPracticeCount ? '目前練習次數最少' : '目前練習次數較少';
 }
 
 export function getTodayRecommendation(
@@ -219,6 +228,16 @@ export function selectLeastPracticedTheme<T extends { theme: LearningTheme; stat
   random: () => number = Math.random,
 ): T {
   const sortedThemes = [...themes].sort(compareLeastPracticedTheme);
+  const unpracticedThemes = sortedThemes.filter((item) => item.stats.practiceCount === 0);
+
+  if (unpracticedThemes.length > 0) {
+    return selectWeightedRandom(
+      unpracticedThemes,
+      (item) => getLeastPracticedThemeWeight(item, 0),
+      random,
+    );
+  }
+
   const lowestPracticeCount = sortedThemes[0].stats.practiceCount;
   const candidatePool = sortedThemes.filter((item) => item.stats.practiceCount <= lowestPracticeCount + 1);
 

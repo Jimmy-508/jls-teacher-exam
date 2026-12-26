@@ -134,11 +134,11 @@ describe('todayEngine', () => {
 
   it('includes every low-practice focus candidate instead of only the top three', () => {
     const candidates = [
-      createThemeCandidate('focus-a', 'Focus A', 0, 3, 1),
-      createThemeCandidate('focus-b', 'Focus B', 0, 2, 0),
-      createThemeCandidate('focus-c', 'Focus C', 1, 1, 0),
-      createThemeCandidate('focus-d', 'Focus D', 1, 2, 0),
-      createThemeCandidate('focus-e', 'Focus E', 1, 3, 0),
+      createThemeCandidate('focus-a', 'Focus A', 1, 3, 1),
+      createThemeCandidate('focus-b', 'Focus B', 1, 2, 0),
+      createThemeCandidate('focus-c', 'Focus C', 2, 1, 0),
+      createThemeCandidate('focus-d', 'Focus D', 2, 2, 0),
+      createThemeCandidate('focus-e', 'Focus E', 2, 3, 0),
     ];
 
     expect(selectLeastPracticedTheme(candidates, () => 0.999).theme.name).toBe('Focus E');
@@ -146,11 +146,72 @@ describe('todayEngine', () => {
 
   it('weights lower-practice focus candidates higher than candidates practiced one more time', () => {
     const candidates = [
-      createThemeCandidate('focus-low', 'Focus Low', 0, 3, 0),
-      createThemeCandidate('focus-plus-one', 'Focus Plus One', 1, 3, 0),
+      createThemeCandidate('focus-low', 'Focus Low', 1, 3, 0),
+      createThemeCandidate('focus-plus-one', 'Focus Plus One', 2, 3, 0),
     ];
 
     expect(selectLeastPracticedTheme(candidates, () => 0.55).theme.name).toBe('Focus Low');
+  });
+
+  it('never selects a practiced focus theme while an unpracticed theme exists', () => {
+    const candidates = [
+      createThemeCandidate('focus-zero', 'Focus Zero', 0, 4, 0),
+      createThemeCandidate('focus-tempting', 'Focus Tempting', 1, 0, 3),
+    ];
+
+    for (const randomValue of [0, 0.2, 0.4, 0.6, 0.8, 0.999]) {
+      expect(selectLeastPracticedTheme(candidates, () => randomValue).theme.name).toBe('Focus Zero');
+    }
+  });
+
+  it('selects among unpracticed focus themes by weighted random only', () => {
+    const candidates = [
+      createThemeCandidate('zero-a', 'Zero A', 0, 1, 0),
+      createThemeCandidate('zero-b', 'Zero B', 0, 4, 0),
+      createThemeCandidate('practiced', 'Practiced', 5, 0, 5),
+    ];
+
+    expect(selectLeastPracticedTheme(candidates, () => 0).theme.name).toBe('Zero A');
+    expect(selectLeastPracticedTheme(candidates, () => 0.999).theme.name).toBe('Zero B');
+  });
+
+  it('shows a distinct focus reason when the focus was practiced one more time than the least', () => {
+    const focusThemes = [
+      createTheme('theme-x', '教育理念與實務', '主題 X', ['q1'], 4),
+      createTheme('theme-y', '課程教學與評量', '主題 Y', ['q3'], 0),
+    ];
+    const records: LearningRecord[] = [createRecord('q1', 2, 0, 4), createRecord('q3', 0, 3, 1)];
+    const focus = getTodayFocus(questions, records, focusThemes, () => 0.99);
+
+    expect(focus?.learningThemeName).toBe('主題 Y');
+    expect(focus?.reason).toBe('目前練習次數較少');
+  });
+
+  it('returns null focus when the question bank is empty', () => {
+    expect(getTodayFocus([], [], themes, () => 0)).toBeNull();
+  });
+
+  it('returns null focus when every theme has only essay questions', () => {
+    const essayQuestions: Question[] = [
+      { ...createQuestion('qe1', '教育理念與實務', '性別教育'), type: '非選題' },
+    ];
+    const essayThemes = [createTheme('theme-essay', '教育理念與實務', '性別教育', ['qe1'], 2)];
+
+    expect(getTodayFocus(essayQuestions, [], essayThemes, () => 0)).toBeNull();
+  });
+
+  it('keeps focus on unpracticed themes while the recommendation still targets high-wrong themes', () => {
+    const records: LearningRecord[] = [
+      createRecord('q1', 0, 2, 1),
+      createRecord('q2', 0, 2, 1),
+      createRecord('q3', 10, 1, 3),
+    ];
+    const focus = getTodayFocus(questions, records, themes, () => 0.5);
+    const recommendation = getTodayRecommendation(focus, themes, records, () => 0);
+
+    expect(focus?.learningThemeName).toBe('認知策略');
+    expect(focus?.reason).toBe('尚未練習');
+    expect(recommendation?.title).toBe('優先複習：性別教育');
   });
 
   it('returns the only low-practice candidate when there is one candidate', () => {
