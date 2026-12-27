@@ -3,6 +3,7 @@ import type { LearningRecord } from '../types/LearningRecord';
 import type { LearningTheme } from '../types/LearningTheme';
 import type { Question } from '../types/question';
 import { getLearningThemeDisplayName } from './displayDictionary';
+import { calculateAverageFamiliarity, isQualifiedFamiliarityRecord } from './familiarityStats';
 import { CHOICE_QUESTION_TYPE, ESSAY_QUESTION_TYPE } from './questionBankFields';
 
 const WEAK_THEME_ERROR_RATE_THRESHOLD = 0.5;
@@ -19,8 +20,8 @@ interface LearningThemeAccumulator {
   essayQuestionCount: number;
   knowledgeNodeIds: Set<string>;
   wrongCount: number;
-  familiarityTotal: number;
-  recordCount: number;
+  qualifiedFamiliarityTotal: number;
+  qualifiedRecordCount: number;
   lastReviewedAt?: string;
 }
 
@@ -44,8 +45,11 @@ export function buildLearningThemes(
 
     if (record) {
       currentTheme.wrongCount += record.wrongCount;
-      currentTheme.familiarityTotal += record.familiarity;
-      currentTheme.recordCount += 1;
+
+      if (isQualifiedFamiliarityRecord(question, record)) {
+        currentTheme.qualifiedFamiliarityTotal += record.familiarity;
+        currentTheme.qualifiedRecordCount += 1;
+      }
 
       if (record.lastReview && (!currentTheme.lastReviewedAt || record.lastReview > currentTheme.lastReviewedAt)) {
         currentTheme.lastReviewedAt = record.lastReview;
@@ -66,7 +70,8 @@ export function buildLearningThemes(
       choiceQuestionCount: theme.choiceQuestionCount,
       essayQuestionCount: theme.essayQuestionCount,
       wrongCount: theme.wrongCount,
-      averageFamiliarity: theme.recordCount > 0 ? Number((theme.familiarityTotal / theme.recordCount).toFixed(2)) : 0,
+      averageFamiliarity: calculateAverageFamiliarity(theme.qualifiedFamiliarityTotal, theme.qualifiedRecordCount),
+      familiarityRecordCount: theme.qualifiedRecordCount,
       lastReviewedAt: theme.lastReviewedAt,
     }))
     .sort((left, right) => compareSubjects(left.subject, right.subject) || sortByZh(left.name, right.name));
@@ -110,11 +115,20 @@ export function calculateThemeErrorRate(
 export function calculateThemeAverageFamiliarity(
   theme: LearningTheme,
   learningRecords: readonly LearningRecord[] = [],
+  questions: readonly Question[] = [],
 ): number {
+  const questionsById = new Map(questions.map((question) => [question.id, question]));
   const records = learningRecords.filter((record) => theme.questionIds.includes(record.questionId));
+  const qualifiedRecords =
+    questions.length > 0
+      ? records.filter((record) => isQualifiedFamiliarityRecord(questionsById.get(record.questionId), record))
+      : records.filter((record) => record.correctCount + record.wrongCount > 0);
 
-  if (records.length > 0) {
-    return Number((records.reduce((sum, record) => sum + record.familiarity, 0) / records.length).toFixed(2));
+  if (qualifiedRecords.length > 0) {
+    return calculateAverageFamiliarity(
+      qualifiedRecords.reduce((sum, record) => sum + record.familiarity, 0),
+      qualifiedRecords.length,
+    );
   }
 
   return theme.averageFamiliarity;
@@ -154,8 +168,8 @@ function createLearningThemeAccumulator(id: string, subject: string, name: strin
     essayQuestionCount: 0,
     knowledgeNodeIds: new Set<string>(),
     wrongCount: 0,
-    familiarityTotal: 0,
-    recordCount: 0,
+    qualifiedFamiliarityTotal: 0,
+    qualifiedRecordCount: 0,
   };
 }
 

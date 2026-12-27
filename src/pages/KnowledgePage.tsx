@@ -47,11 +47,12 @@ export default function KnowledgePage() {
   }, []);
 
   const weakThemes = useMemo(() => detectWeakLearningThemes(learningThemes), [learningThemes]);
+  const assessedThemes = learningThemes.filter((theme) => theme.familiarityRecordCount > 0);
   const averageFamiliarity =
-    learningThemes.length > 0
+    assessedThemes.length > 0
       ? Number(
           (
-            learningThemes.reduce((sum, theme) => sum + theme.averageFamiliarity, 0) / learningThemes.length
+            assessedThemes.reduce((sum, theme) => sum + theme.averageFamiliarity, 0) / assessedThemes.length
           ).toFixed(2),
         )
       : 0;

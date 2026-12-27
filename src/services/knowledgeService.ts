@@ -2,6 +2,7 @@ import type { KnowledgeGraph, KnowledgeEdge } from '../types/KnowledgeGraph';
 import type { KnowledgeNode } from '../types/KnowledgeNode';
 import type { LearningRecord } from '../types/LearningRecord';
 import type { Question } from '../types/question';
+import { calculateAverageFamiliarity, isQualifiedFamiliarityRecord } from './familiarityStats';
 
 export type KnowledgeNodeStatus = 'NeedsReview' | 'Learning' | 'Stable' | 'Unseen';
 
@@ -35,9 +36,12 @@ export function buildKnowledgeNodes(
 
     if (record) {
       currentNode.wrongCount += record.wrongCount;
-      currentNode.familiarityTotal += record.familiarity;
-      currentNode.recordCount += 1;
       currentNode.answerCount += record.correctCount + record.wrongCount;
+
+      if (isQualifiedFamiliarityRecord(question, record)) {
+        currentNode.familiarityTotal += record.familiarity;
+        currentNode.recordCount += 1;
+      }
     }
 
     nodeMap.set(nodeId, currentNode);
@@ -50,7 +54,8 @@ export function buildKnowledgeNodes(
       questionIds: node.questionIds,
       questionCount: node.questionIds.length,
       wrongCount: node.wrongCount,
-      averageFamiliarity: node.recordCount > 0 ? Number((node.familiarityTotal / node.recordCount).toFixed(2)) : 0,
+      averageFamiliarity: calculateAverageFamiliarity(node.familiarityTotal, node.recordCount),
+      familiarityRecordCount: node.recordCount,
     }))
     .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hant'));
 }

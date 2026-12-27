@@ -413,7 +413,7 @@ export default function PracticePage() {
       remainingQuestionIds: practiceSession.mode === 'wrongElimination' ? nextRemainingQuestionIds : practiceSession.remainingQuestionIds,
       attemptCount: practiceSession.mode === 'wrongElimination' ? (practiceSession.attemptCount ?? 0) + 1 : practiceSession.attemptCount,
     };
-    const learningProfile = calculateLearningProfile(Object.values(nextRecords), recordWithIdentity.lastReview);
+    const learningProfile = calculateLearningProfile(Object.values(nextRecords), recordWithIdentity.lastReview, allQuestions);
 
     await save(LEARNING_RECORDS_STORAGE_KEY, nextRecords);
     await save(ACTIVE_PRACTICE_SESSION_STORAGE_KEY, nextSession);

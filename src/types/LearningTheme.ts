@@ -9,5 +9,6 @@ export interface LearningTheme {
   essayQuestionCount: number;
   wrongCount: number;
   averageFamiliarity: number;
+  familiarityRecordCount: number;
   lastReviewedAt?: string;
 }

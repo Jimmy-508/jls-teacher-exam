@@ -100,6 +100,7 @@ function createTheme(
 ): LearningTheme {
   return {
     averageFamiliarity: 2,
+    familiarityRecordCount: 3,
     id,
     knowledgeNodeIds: ['node-1'],
     lastReviewedAt: undefined,

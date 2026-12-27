@@ -431,6 +431,7 @@ function createTheme(
     essayQuestionCount: 0,
     wrongCount: 0,
     averageFamiliarity,
+    familiarityRecordCount: questionIds.length,
   };
 }
 

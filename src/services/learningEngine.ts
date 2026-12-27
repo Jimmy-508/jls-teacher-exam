@@ -4,6 +4,7 @@ import type { AnswerAnalysisResult } from '../types/AnswerAnalysisResult';
 import type { PracticeAnswer, Question } from '../types/question';
 import type { PracticeSession } from '../types/PracticeSession';
 import type { QuestionStatus } from '../types/QuestionStatus';
+import { calculateAverageFamiliarity, isQualifiedFamiliarityRecord } from './familiarityStats';
 
 export const LEARNING_RECORDS_STORAGE_KEY = 'jtep.learningRecords.v1';
 export const LEARNING_PROFILE_STORAGE_KEY = 'jtep.learningProfile.v1';
@@ -194,16 +195,24 @@ export function updatePracticeSessionCurrentIndex(session: PracticeSession, curr
   };
 }
 
-export function calculateLearningProfile(records: readonly LearningRecord[], recentPracticeDate?: string): LearningProfile {
+export function calculateLearningProfile(
+  records: readonly LearningRecord[],
+  recentPracticeDate?: string,
+  questions?: readonly Question[],
+): LearningProfile {
   const totalCorrect = records.reduce((sum, record) => sum + record.correctCount, 0);
   const totalWrong = records.reduce((sum, record) => sum + record.wrongCount, 0);
-  const totalFamiliarity = records.reduce((sum, record) => sum + record.familiarity, 0);
+  const questionsById = questions ? new Map(questions.map((question) => [question.id, question])) : null;
+  const familiarityRecords = questionsById
+    ? records.filter((record) => isQualifiedFamiliarityRecord(questionsById.get(record.questionId), record))
+    : records;
+  const totalFamiliarity = familiarityRecords.reduce((sum, record) => sum + record.familiarity, 0);
 
   return {
     totalAnswers: totalCorrect + totalWrong,
     totalCorrect,
     totalWrong,
-    averageFamiliarity: records.length > 0 ? Number((totalFamiliarity / records.length).toFixed(2)) : 0,
+    averageFamiliarity: calculateAverageFamiliarity(totalFamiliarity, familiarityRecords.length),
     currentWrongQuestions: records.filter((record) => record.wrongCount > record.correctCount).length,
     recentPracticeDate,
   };
