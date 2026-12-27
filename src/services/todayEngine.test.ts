@@ -9,6 +9,7 @@ import type { LearningTheme } from '../types/LearningTheme';
 import type { PracticeSession } from '../types/PracticeSession';
 import type { Question } from '../types/question';
 import { CHOICE_QUESTION_TYPE } from './questionBankFields';
+import { createLearningRecord, updateLearningRecord } from './learningEngine';
 import {
   buildTodayViewModel,
   getDailyMotto,
@@ -158,6 +159,38 @@ describe('todayEngine', () => {
     const stats = getThemeLearningStats(themes[0], [mixedRecord]);
 
     expect(stats.practiceCount).toBe(3);
+  });
+
+  it('never lets practice count regress when attempts are truncated at the storage cap', () => {
+    let record = createLearningRecord('q1');
+
+    for (let index = 0; index < 205; index += 1) {
+      record = updateLearningRecord(record, {
+        questionId: 'q1',
+        selectedAnswer: 'A',
+        correctAnswer: '',
+        isCorrect: false,
+        isGradable: false,
+      });
+    }
+
+    const afterUngradable = getThemeLearningStats(themes[0], [record]).practiceCount;
+    expect(record.attempts).toHaveLength(200);
+    expect(afterUngradable).toBe(200);
+
+    for (let index = 0; index < 200; index += 1) {
+      record = updateLearningRecord(record, {
+        questionId: 'q1',
+        selectedAnswer: 'A',
+        correctAnswer: 'A',
+        isCorrect: true,
+        isGradable: true,
+      });
+    }
+
+    const afterGradable = getThemeLearningStats(themes[0], [record]).practiceCount;
+    expect(afterGradable).toBeGreaterThanOrEqual(afterUngradable);
+    expect(afterGradable).toBe(200);
   });
 
   it('keeps an ungradable-only theme out of the unpracticed focus pool after records are reloaded from storage', () => {
