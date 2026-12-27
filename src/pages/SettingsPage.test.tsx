@@ -63,7 +63,6 @@ describe('SettingsPage', () => {
     );
 
     expect(html).toContain('aria-expanded="true"');
-    expect(html).toContain('\u9078\u64c7\u9069\u5408\u4f60\u7684 JLS \u914d\u8272');
     expect(html).toContain('\u7d93\u5178\u7da0');
     expect(html).toContain('\u661f\u591c\u85cd');
     expect(html).toContain('\u79d1\u6280\u7d2b');

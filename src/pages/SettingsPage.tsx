@@ -252,10 +252,6 @@ export function AppearanceThemeCard({
 
       {isOpen ? (
         <div id="appearance-theme-panel" className="appearance-theme-card__content">
-          <p className="settings-hint">
-            {'\u9078\u64c7\u9069\u5408\u4f60\u7684 JLS \u914d\u8272\u3002\u6b64\u8a2d\u5b9a\u53ea\u5f71\u97ff\u986f\u793a\uff0c\u4e0d\u6703\u6539\u8b8a\u984c\u5eab\u3001\u4f5c\u7b54\u7d00\u9304\u6216\u5b78\u7fd2\u9032\u5ea6\u3002'}
-          </p>
-
           <section className="appearance-theme-group" aria-labelledby="appearance-display-mode-heading">
             <h2 id="appearance-display-mode-heading">顯示模式</h2>
             <div className="display-mode-selector" role="group" aria-labelledby="appearance-display-mode-heading">
