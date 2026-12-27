@@ -258,11 +258,20 @@ p {
 
 .question-meta {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.question-meta::-webkit-scrollbar {
+  display: none;
 }
 
 .question-meta span {
+  flex: 0 0 auto;
+  white-space: nowrap;
   padding: 6px 10px;
   border: 1px solid #d8e2dc;
   border-radius: 999px;
