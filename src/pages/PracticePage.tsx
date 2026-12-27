@@ -1288,9 +1288,9 @@ export function EssayPracticeCard({
       <div className="question-meta">
         <span>{question.year}</span>
         <span>{question.subject}</span>
+        <span>第 {question.questionNumber} 題</span>
         <span>{getLearningThemeDisplayName(question.learningTheme)}</span>
         <span>{question.coreConcept ?? question.knowledgeNode}</span>
-        <span>第 {question.questionNumber} 題</span>
       </div>
 
       <h1 className="question-stem preserve-line-breaks">{question.stem}</h1>
