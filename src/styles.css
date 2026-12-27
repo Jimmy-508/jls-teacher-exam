@@ -34,7 +34,7 @@ a {
   width: min(100%, 720px);
   min-height: 100vh;
   margin: 0 auto;
-  padding: 24px 16px 96px;
+  padding: calc(24px + env(safe-area-inset-top)) 16px 96px;
 }
 
 .bottom-nav {
@@ -2776,9 +2776,9 @@ html[data-jls-theme='aurora'] .familiarity-level-bar__track span {
 .sunrise-intro__btn--skip{bottom:10px;right:10px}
 body.sunrise-fullscreen .sunrise-intro__btn{width:48px;height:48px}
 body.sunrise-fullscreen .sunrise-intro__btn svg{width:24px;height:24px}
-body.sunrise-fullscreen .sunrise-intro__btn--sound{top:16px;right:76px}
+body.sunrise-fullscreen .sunrise-intro__btn--sound{top:calc(env(safe-area-inset-top) + 16px);right:76px}
 body.sunrise-fullscreen .sunrise-intro__btn--skip{bottom:16px;right:16px}
-body.sunrise-fullscreen .sunrise-intro__btn--close{top:16px;right:16px}
+body.sunrise-fullscreen .sunrise-intro__btn--close{top:calc(env(safe-area-inset-top) + 16px);right:16px}
 /* 全螢幕直向：保完整畫面（上下黑邊），不裁左右 */
 @media (orientation:portrait){
   body.sunrise-fullscreen .sunrise-intro video{object-fit:contain}
