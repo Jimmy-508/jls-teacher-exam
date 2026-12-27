@@ -1654,6 +1654,17 @@ p {
   order: 3;
 }
 
+.familiarity-level-bar--unassessed .familiarity-level-bar__meter strong {
+  color: #52616b;
+  font-size: 0.95rem;
+}
+
+.knowledge-theme-card__unassessed {
+  color: #52616b;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .familiarity-level-bar__track span {
     transition: none;

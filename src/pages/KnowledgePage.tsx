@@ -90,6 +90,7 @@ export default function KnowledgePage() {
 
       <KnowledgeSummary
         averageFamiliarity={averageFamiliarity}
+        hasFamiliarityAssessment={assessedThemes.length > 0}
         learningThemeCount={learningThemes.length}
         weakThemeCount={weakThemes.length}
       />
@@ -101,17 +102,28 @@ export default function KnowledgePage() {
 
 export function KnowledgeSummary({
   averageFamiliarity,
+  hasFamiliarityAssessment,
   learningThemeCount,
   weakThemeCount,
 }: {
   averageFamiliarity: number;
+  hasFamiliarityAssessment: boolean;
   learningThemeCount: number;
   weakThemeCount: number;
 }) {
   return (
     <>
       <div className="knowledge-summary__level-strip">
-        <FamiliarityLevelBar averageFamiliarity={averageFamiliarity} />
+        {hasFamiliarityAssessment ? (
+          <FamiliarityLevelBar averageFamiliarity={averageFamiliarity} />
+        ) : (
+          <div className="familiarity-level-bar familiarity-level-bar--unassessed">
+            <span>平均熟悉度</span>
+            <div className="familiarity-level-bar__meter">
+              <strong>尚未評估</strong>
+            </div>
+          </div>
+        )}
       </div>
       <div className="knowledge-summary">
         <div>
@@ -139,7 +151,11 @@ export function LearningThemeCard({
       <summary>
         <div className="knowledge-theme-card__summary">
           <h2>{theme.name}</h2>
-          <FamiliarityLevelBar averageFamiliarity={theme.averageFamiliarity} />
+          {theme.familiarityRecordCount > 0 ? (
+            <FamiliarityLevelBar averageFamiliarity={theme.averageFamiliarity} />
+          ) : (
+            <span className="knowledge-theme-card__unassessed">尚未評估</span>
+          )}
           <span>{formatThemeQuestionCount(theme)}</span>
         </div>
       </summary>

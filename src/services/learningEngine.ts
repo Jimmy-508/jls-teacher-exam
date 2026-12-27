@@ -205,7 +205,7 @@ export function calculateLearningProfile(
   const questionsById = questions ? new Map(questions.map((question) => [question.id, question])) : null;
   const familiarityRecords = questionsById
     ? records.filter((record) => isQualifiedFamiliarityRecord(questionsById.get(record.questionId), record))
-    : records;
+    : records.filter((record) => record.correctCount + record.wrongCount > 0);
   const totalFamiliarity = familiarityRecords.reduce((sum, record) => sum + record.familiarity, 0);
 
   return {

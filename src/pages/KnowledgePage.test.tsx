@@ -17,7 +17,9 @@ vi.mock('../services/storageService', () => ({
 
 describe('KnowledgePage', () => {
   it('renders summary familiarity with the same non-compact level bar layout', () => {
-    const html = renderToStaticMarkup(<KnowledgeSummary averageFamiliarity={0} learningThemeCount={2} weakThemeCount={1} />);
+    const html = renderToStaticMarkup(
+      <KnowledgeSummary averageFamiliarity={0} hasFamiliarityAssessment learningThemeCount={2} weakThemeCount={1} />,
+    );
 
     expect(html).toContain('class="familiarity-level-bar"');
     expect(html).not.toContain('familiarity-level-bar--compact');
@@ -25,6 +27,28 @@ describe('KnowledgePage', () => {
     expect(html).toContain('aria-valuenow="0"');
     expect(html).toContain('Lv. 0');
     expect(html).not.toContain('familiarity-level-bar__ticks');
+  });
+
+  it('renders the summary strip as not yet assessed when nothing has been assessed', () => {
+    const html = renderToStaticMarkup(
+      <KnowledgeSummary averageFamiliarity={0} hasFamiliarityAssessment={false} learningThemeCount={2} weakThemeCount={0} />,
+    );
+
+    expect(html).toContain('尚未評估');
+    expect(html).not.toContain('role="progressbar"');
+    expect(html).not.toContain('Lv. 0');
+  });
+
+  it('renders an unassessed Learning Theme card without a level bar', () => {
+    const html = renderToStaticMarkup(
+      <LearningThemeCard
+        theme={createTheme('theme-9', '未評估主題', '教育原理與制度', { familiarityRecordCount: 0 })}
+        onPractice={() => undefined}
+      />,
+    );
+
+    expect(html).toContain('尚未評估');
+    expect(html).not.toContain('role="progressbar"');
   });
 
   it('renders Learning Theme list as one collapsed block by default', () => {
@@ -100,6 +124,7 @@ function createTheme(
 ): LearningTheme {
   return {
     averageFamiliarity: 2,
+    answeredCount: 3,
     familiarityRecordCount: 3,
     id,
     knowledgeNodeIds: ['node-1'],

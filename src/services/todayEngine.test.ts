@@ -430,6 +430,7 @@ function createTheme(
     choiceQuestionCount: questionIds.length,
     essayQuestionCount: 0,
     wrongCount: 0,
+    answeredCount: questionIds.length,
     averageFamiliarity,
     familiarityRecordCount: questionIds.length,
   };

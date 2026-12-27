@@ -4,6 +4,7 @@ export interface KnowledgeNode {
   questionIds: string[];
   questionCount: number;
   wrongCount: number;
+  answeredCount: number;
   averageFamiliarity: number;
   familiarityRecordCount: number;
 }

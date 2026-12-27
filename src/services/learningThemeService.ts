@@ -20,6 +20,7 @@ interface LearningThemeAccumulator {
   essayQuestionCount: number;
   knowledgeNodeIds: Set<string>;
   wrongCount: number;
+  answeredCount: number;
   qualifiedFamiliarityTotal: number;
   qualifiedRecordCount: number;
   lastReviewedAt?: string;
@@ -49,6 +50,7 @@ export function buildLearningThemes(
       if (isQualifiedFamiliarityRecord(question, record)) {
         currentTheme.qualifiedFamiliarityTotal += record.familiarity;
         currentTheme.qualifiedRecordCount += 1;
+        currentTheme.answeredCount += record.correctCount + record.wrongCount;
       }
 
       if (record.lastReview && (!currentTheme.lastReviewedAt || record.lastReview > currentTheme.lastReviewedAt)) {
@@ -70,6 +72,7 @@ export function buildLearningThemes(
       choiceQuestionCount: theme.choiceQuestionCount,
       essayQuestionCount: theme.essayQuestionCount,
       wrongCount: theme.wrongCount,
+      answeredCount: theme.answeredCount,
       averageFamiliarity: calculateAverageFamiliarity(theme.qualifiedFamiliarityTotal, theme.qualifiedRecordCount),
       familiarityRecordCount: theme.qualifiedRecordCount,
       lastReviewedAt: theme.lastReviewedAt,
@@ -100,16 +103,18 @@ export function calculateThemeErrorRate(
   theme: LearningTheme,
   learningRecords: readonly LearningRecord[] = [],
 ): number {
-  const answeredCount = learningRecords
-    .filter((record) => theme.questionIds.includes(record.questionId))
-    .reduce((sum, record) => sum + record.correctCount + record.wrongCount, 0);
-  const denominator = answeredCount > 0 ? answeredCount : theme.questionCount;
+  const answeredCount =
+    learningRecords.length > 0
+      ? learningRecords
+          .filter((record) => theme.questionIds.includes(record.questionId))
+          .reduce((sum, record) => sum + record.correctCount + record.wrongCount, 0)
+      : theme.answeredCount;
 
-  if (denominator === 0) {
+  if (answeredCount === 0) {
     return 0;
   }
 
-  return Number((theme.wrongCount / denominator).toFixed(2));
+  return Number((theme.wrongCount / answeredCount).toFixed(2));
 }
 
 export function calculateThemeAverageFamiliarity(
@@ -139,7 +144,7 @@ export function detectWeakLearningThemes(themes: readonly LearningTheme[]): Lear
     const errorRate = calculateThemeErrorRate(theme);
     return (
       (theme.wrongCount > 0 && errorRate >= WEAK_THEME_ERROR_RATE_THRESHOLD) ||
-      (theme.averageFamiliarity > 0 && theme.averageFamiliarity <= WEAK_THEME_FAMILIARITY_THRESHOLD)
+      (theme.familiarityRecordCount > 0 && theme.averageFamiliarity <= WEAK_THEME_FAMILIARITY_THRESHOLD)
     );
   });
 }
@@ -168,6 +173,7 @@ function createLearningThemeAccumulator(id: string, subject: string, name: strin
     essayQuestionCount: 0,
     knowledgeNodeIds: new Set<string>(),
     wrongCount: 0,
+    answeredCount: 0,
     qualifiedFamiliarityTotal: 0,
     qualifiedRecordCount: 0,
   };

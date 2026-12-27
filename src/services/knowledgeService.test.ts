@@ -39,7 +39,7 @@ describe('knowledgeService', () => {
   it('calculates wrong rate and filters node questions', () => {
     const assessmentNode = buildKnowledgeNodes(questions, records).find((node) => node.name === '評量');
 
-    expect(assessmentNode ? calculateWrongRate(assessmentNode) : 0).toBe(1);
+    expect(assessmentNode ? calculateWrongRate(assessmentNode) : 0).toBe(0.67);
     expect(getQuestionsByKnowledgeNode(questions, '課程').map((question) => question.id)).toEqual(['q3']);
   });
 

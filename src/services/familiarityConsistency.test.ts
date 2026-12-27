@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildKnowledgeNodes as buildKnowledgeNodesFromInsight } from './insightEngine';
-import { buildKnowledgeNodes } from './knowledgeService';
+import { buildKnowledgeNodes, calculateWrongRate, detectWeakKnowledgeNodes } from './knowledgeService';
 import { calculateLearningProfile } from './learningEngine';
-import { buildLearningThemes } from './learningThemeService';
+import { buildLearningThemes, calculateThemeErrorRate, detectWeakLearningThemes } from './learningThemeService';
 import { CHOICE_QUESTION_TYPE, ESSAY_QUESTION_TYPE } from './questionBankFields';
 import type { LearningRecord } from '../types/LearningRecord';
 import type { Question } from '../types/question';
@@ -97,6 +97,98 @@ describe('familiarity average consistency (A-case definition)', () => {
     expect(profile.averageFamiliarity).toBe(theme.averageFamiliarity);
     expect(nodeFromService.familiarityRecordCount).toBe(2);
     expect(nodeFromInsight.familiarityRecordCount).toBe(2);
+  });
+});
+
+describe('weak detection after the closing fixes', () => {
+  it('flags an all-wrong theme even when diluted by many unanswered and essay questions', () => {
+    const questions: Question[] = [];
+    const records: LearningRecord[] = [];
+
+    for (let index = 1; index <= 5; index += 1) {
+      questions.push(createQuestion('c' + index, CHOICE_QUESTION_TYPE));
+      records.push(createRecord('c' + index, 0, 1, 0));
+    }
+    for (let index = 1; index <= 15; index += 1) {
+      questions.push(createQuestion('e' + index, ESSAY_QUESTION_TYPE));
+    }
+
+    const theme = buildLearningThemes(questions, records)[0];
+
+    expect(theme.wrongCount).toBe(5);
+    expect(theme.answeredCount).toBe(5);
+    expect(calculateThemeErrorRate(theme)).toBe(1);
+    expect(detectWeakLearningThemes([theme])).toHaveLength(1);
+  });
+
+  it('flags an all-wrong knowledge node with the same definition in both node builders', () => {
+    const questions: Question[] = [];
+    const records: LearningRecord[] = [];
+
+    for (let index = 1; index <= 5; index += 1) {
+      questions.push(createQuestion('c' + index, CHOICE_QUESTION_TYPE));
+      records.push(createRecord('c' + index, 0, 1, 0));
+    }
+    for (let index = 1; index <= 15; index += 1) {
+      questions.push(createQuestion('e' + index, ESSAY_QUESTION_TYPE));
+    }
+
+    const nodeFromService = buildKnowledgeNodes(questions, records)[0];
+    const nodeFromInsight = buildKnowledgeNodesFromInsight(questions, records)[0];
+
+    expect(calculateWrongRate(nodeFromService)).toBe(1);
+    expect(calculateWrongRate(nodeFromInsight)).toBe(1);
+    expect(detectWeakKnowledgeNodes([nodeFromService])).toHaveLength(1);
+    expect(detectWeakKnowledgeNodes([nodeFromInsight])).toHaveLength(1);
+  });
+
+  it('does not flag themes or nodes with no qualified answers at all', () => {
+    const questions = [createQuestion('q1', CHOICE_QUESTION_TYPE), createQuestion('q2', ESSAY_QUESTION_TYPE)];
+    const records = [createRecord('q1', 0, 0, 0), createRecord('q2', 0, 0, 0)];
+
+    const theme = buildLearningThemes(questions, records)[0];
+    const node = buildKnowledgeNodes(questions, records)[0];
+
+    expect(calculateThemeErrorRate(theme)).toBe(0);
+    expect(calculateWrongRate(node)).toBe(0);
+    expect(detectWeakLearningThemes([theme])).toHaveLength(0);
+    expect(detectWeakKnowledgeNodes([node])).toHaveLength(0);
+  });
+
+  it('counts repeated answers of one question once, with its current familiarity', () => {
+    const questions = [createQuestion('q1', CHOICE_QUESTION_TYPE)];
+    const records = [createRecord('q1', 3, 1, 2)];
+
+    const theme = buildLearningThemes(questions, records)[0];
+
+    expect(theme.familiarityRecordCount).toBe(1);
+    expect(theme.averageFamiliarity).toBe(2);
+    expect(theme.answeredCount).toBe(4);
+    expect(calculateThemeErrorRate(theme)).toBe(0.25);
+  });
+
+  it('keeps the previous average for answered-choice-only data and never lowers it for mixed data', () => {
+    const answeredOnlyQuestions = [createQuestion('q1', CHOICE_QUESTION_TYPE), createQuestion('q2', CHOICE_QUESTION_TYPE)];
+    const answeredOnlyRecords = [createRecord('q1', 2, 0, 3), createRecord('q2', 0, 1, 1)];
+    const previousAverage = (3 + 1) / 2;
+
+    expect(buildLearningThemes(answeredOnlyQuestions, answeredOnlyRecords)[0].averageFamiliarity).toBe(previousAverage);
+
+    const mixedQuestions = [
+      ...answeredOnlyQuestions,
+      createQuestion('q3', CHOICE_QUESTION_TYPE),
+      createQuestion('q4', ESSAY_QUESTION_TYPE),
+    ];
+    const mixedRecords = [...answeredOnlyRecords, createRecord('q3', 0, 0, 0), createRecord('q4', 0, 0, 0)];
+    const dilutedPreviousAverage = (3 + 1 + 0 + 0) / 4;
+
+    expect(buildLearningThemes(mixedQuestions, mixedRecords)[0].averageFamiliarity).toBeGreaterThan(dilutedPreviousAverage);
+  });
+
+  it('excludes unanswered and essay records from the profile average even without question metadata', () => {
+    const records = [createRecord('q1', 2, 0, 3), createRecord('q2', 0, 0, 0), createRecord('q3', 0, 0, 0)];
+
+    expect(calculateLearningProfile(records).averageFamiliarity).toBe(3);
   });
 });
 

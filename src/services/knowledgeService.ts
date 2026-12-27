@@ -54,6 +54,7 @@ export function buildKnowledgeNodes(
       questionIds: node.questionIds,
       questionCount: node.questionIds.length,
       wrongCount: node.wrongCount,
+      answeredCount: node.answerCount,
       averageFamiliarity: calculateAverageFamiliarity(node.familiarityTotal, node.recordCount),
       familiarityRecordCount: node.recordCount,
     }))
@@ -71,7 +72,8 @@ export function detectWeakKnowledgeNodes(nodes: readonly KnowledgeNode[]): Knowl
   return nodes.filter((node) => {
     const wrongRate = calculateWrongRate(node);
     const hasWrongSignal = wrongRate >= WEAK_WRONG_RATE_THRESHOLD && node.wrongCount > 0;
-    const hasFamiliaritySignal = node.averageFamiliarity > 0 && node.averageFamiliarity <= WEAK_FAMILIARITY_THRESHOLD;
+    const hasFamiliaritySignal =
+      node.familiarityRecordCount > 0 && node.averageFamiliarity <= WEAK_FAMILIARITY_THRESHOLD;
 
     return hasWrongSignal || hasFamiliaritySignal;
   });
@@ -86,11 +88,11 @@ export function findKnowledgeNodeById(nodes: readonly KnowledgeNode[], nodeId: s
 }
 
 export function calculateWrongRate(node: KnowledgeNode): number {
-  if (node.questionCount === 0) {
+  if (node.answeredCount === 0) {
     return 0;
   }
 
-  return Number((node.wrongCount / node.questionCount).toFixed(2));
+  return Number((node.wrongCount / node.answeredCount).toFixed(2));
 }
 
 export function getKnowledgeNodeStatus(node: KnowledgeNode, isWeak: boolean): KnowledgeNodeStatus {

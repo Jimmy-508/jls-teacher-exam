@@ -38,7 +38,7 @@ export default function KnowledgeNodeCard({ node, status, wrongRate, onPractice 
         </div>
         <div>
           <dt>平均熟悉度</dt>
-          <dd>{node.averageFamiliarity}</dd>
+          <dd>{node.familiarityRecordCount > 0 ? node.averageFamiliarity : '尚未評估'}</dd>
         </div>
       </dl>
 

@@ -14,6 +14,7 @@ interface KnowledgeNodeAccumulator {
   name: string;
   questionIds: string[];
   wrongCount: number;
+  answerCount: number;
   familiarityTotal: number;
   recordCount: number;
 }
@@ -38,6 +39,7 @@ export function buildKnowledgeNodes(
         name: nodeName,
         questionIds: [],
         wrongCount: 0,
+        answerCount: 0,
         familiarityTotal: 0,
         recordCount: 0,
       } satisfies KnowledgeNodeAccumulator);
@@ -47,6 +49,7 @@ export function buildKnowledgeNodes(
 
     if (record) {
       currentNode.wrongCount += record.wrongCount;
+      currentNode.answerCount += record.correctCount + record.wrongCount;
 
       if (isQualifiedFamiliarityRecord(question, record)) {
         currentNode.familiarityTotal += record.familiarity;
@@ -63,6 +66,7 @@ export function buildKnowledgeNodes(
     questionIds: node.questionIds,
     questionCount: node.questionIds.length,
     wrongCount: node.wrongCount,
+    answeredCount: node.answerCount,
     averageFamiliarity: calculateAverageFamiliarity(node.familiarityTotal, node.recordCount),
     familiarityRecordCount: node.recordCount,
   }));
