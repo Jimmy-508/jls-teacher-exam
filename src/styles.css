@@ -1628,8 +1628,30 @@ p {
   white-space: nowrap;
 }
 
-.knowledge-summary__familiarity {
-  min-width: 0;
+.knowledge-summary__level-strip {
+  padding: 0 2px;
+}
+
+.knowledge-summary__level-strip .familiarity-level-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.knowledge-summary__level-strip .familiarity-level-bar > span {
+  flex: 0 0 auto;
+}
+
+.knowledge-summary__level-strip .familiarity-level-bar__meter {
+  display: contents;
+}
+
+.knowledge-summary__level-strip .familiarity-level-bar__meter strong {
+  order: 2;
+}
+
+.knowledge-summary__level-strip .familiarity-level-bar__track {
+  order: 3;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1667,7 +1689,7 @@ p {
   }
 
   .knowledge-summary {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(2, 1fr);
   }
 
   .knowledge-list {

@@ -108,19 +108,21 @@ export function KnowledgeSummary({
   weakThemeCount: number;
 }) {
   return (
-    <div className="knowledge-summary">
-      <div>
-        <span>學習主題</span>
-        <strong>{learningThemeCount}</strong>
-      </div>
-      <div className="knowledge-summary__familiarity">
+    <>
+      <div className="knowledge-summary__level-strip">
         <FamiliarityLevelBar averageFamiliarity={averageFamiliarity} />
       </div>
-      <div>
-        <span>弱點主題</span>
-        <strong>{weakThemeCount}</strong>
+      <div className="knowledge-summary">
+        <div>
+          <span>學習主題</span>
+          <strong>{learningThemeCount}</strong>
+        </div>
+        <div>
+          <span>弱點主題</span>
+          <strong>{weakThemeCount}</strong>
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
