@@ -25,7 +25,7 @@ describe('QuestionBankPage', () => {
 
     expect(html).toContain('<details');
     expect(html).not.toContain('<details open');
-    expect(html).toContain('CSV');
+    expect(html).toContain('題庫驗證');
     expect(html).not.toContain('question-bank-issues');
     expect(html).not.toContain('第 2 列');
     expect(html).not.toContain('errors');

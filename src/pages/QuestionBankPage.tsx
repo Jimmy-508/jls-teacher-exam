@@ -225,14 +225,14 @@ export default function QuestionBankPage() {
         }
 
         setExportCsvStatus('success');
-        setExportCsvMessage({ kind: 'success', text: 'CSV 範本已匯出。' });
+        setExportCsvMessage({ kind: 'success', text: '題庫範本已匯出。' });
       })
       .catch((unknownError) => {
         if (import.meta.env.DEV) {
           console.error('[JLS CSV template export]', unknownError);
         }
         setExportCsvStatus('error');
-        setExportCsvMessage({ kind: 'error', text: 'CSV 範本匯出失敗，請重新嘗試。' });
+        setExportCsvMessage({ kind: 'error', text: '題庫範本匯出失敗，請重新嘗試。' });
       });
   }
 
@@ -491,7 +491,7 @@ export default function QuestionBankPage() {
           onClick={handleExportCsvTemplate}
         >
           <span aria-hidden="true">📤</span>
-          {exportCsvStatus === 'processing' ? '正在匯出...' : '匯出 CSV 範本'}
+          {exportCsvStatus === 'processing' ? '正在匯出...' : '匯出題庫範本'}
         </button>
       </section>
 
@@ -788,7 +788,7 @@ export function CsvStatusPanel({
   importMessage: ActionMessage | null;
   validation: QuestionBankValidationResult;
 }) {
-  const hasValidationIssues = !validation.isValid || validation.warnings.length > 0;
+  const hasValidationIssues = validation.errors.length > 0;
 
   if (!importMessage && !exportCsvMessage && !hasValidationIssues) {
     return null;
@@ -808,17 +808,16 @@ export function CsvStatusPanel({
 export function ValidationReport({ validation }: { validation: QuestionBankValidationResult }) {
   const [isExpanded, setIsExpanded] = useState(false);
 
-  if (validation.errors.length === 0 && validation.warnings.length === 0) {
+  if (validation.errors.length === 0) {
     return null;
   }
 
   return (
     <details className="validation-report__details" onToggle={(event) => setIsExpanded(event.currentTarget.open)}>
-      <summary>CSV 驗證提醒：{formatValidationCounts(validation)}</summary>
+      <summary>題庫驗證：{formatValidationCounts(validation)}</summary>
       {isExpanded ? (
         <>
           <ValidationIssueGroup title="錯誤" issues={validation.errors} />
-          <ValidationIssueGroup title="注意" issues={validation.warnings} />
         </>
       ) : null}
     </details>
@@ -883,7 +882,7 @@ export function buildCsvTemplateBlob(): Blob {
 }
 
 function formatValidationCounts(validation: QuestionBankValidationResult): string {
-  return validation.errors.length + ' 個錯誤 / ' + validation.warnings.length + ' 個注意';
+  return validation.errors.length + ' 個錯誤';
 }
 
 export function downloadCsvTemplate(blob: Blob): void {
