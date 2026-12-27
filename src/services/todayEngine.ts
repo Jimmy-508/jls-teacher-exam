@@ -210,7 +210,16 @@ export function buildLearningCommit(params: {
 export function getThemeLearningStats(theme: LearningTheme, learningRecords: readonly LearningRecord[]): ThemeLearningStats {
   const themeRecords = learningRecords.filter((record) => theme.questionIds.includes(record.questionId));
   const wrongCount = themeRecords.reduce((sum, record) => sum + record.wrongCount, 0);
-  const practiceCount = themeRecords.reduce((sum, record) => sum + record.correctCount + record.wrongCount, 0);
+  // 練習次數與評分次數分開計算：有實際作答就算練習，
+  // 不可評分作答（無標準答案）雖不計入對錯，也必須計入練習，主題才不會永久停留在未練習池。
+  const practiceCount = themeRecords.reduce(
+    (sum, record) =>
+      sum +
+      record.correctCount +
+      record.wrongCount +
+      (record.attempts ?? []).filter((attempt) => attempt.isGradable === false).length,
+    0,
+  );
   const lastReviewTimes = themeRecords
     .map((record) => (record.lastReview ? new Date(record.lastReview).getTime() : 0))
     .filter((time) => time > 0);

@@ -122,6 +122,60 @@ describe('todayEngine', () => {
     expect(stats.averageFamiliarity).toBe(2);
   });
 
+  it('counts ungradable attempts as practice so a theme is not trapped in the unpracticed pool', () => {
+    const ungradableRecord: LearningRecord = {
+      ...createRecord('q1', 0, 0, 0),
+      attempts: [{ attemptedAt: '2026-07-06T00:00:00.000Z', selectedAnswer: 'A', isCorrect: false, isGradable: false }],
+    };
+    const stats = getThemeLearningStats(themes[0], [ungradableRecord, createRecord('q2', 0, 0, 0)]);
+
+    expect(stats.practiceCount).toBe(1);
+    expect(stats.wrongCount).toBe(0);
+  });
+
+  it('does not double count gradable attempts in practice count', () => {
+    const gradableRecord: LearningRecord = {
+      ...createRecord('q1', 2, 3, 2),
+      attempts: [
+        { attemptedAt: '2026-07-06T00:00:00.000Z', selectedAnswer: 'A', isCorrect: true, isGradable: true },
+        { attemptedAt: '2026-07-06T00:01:00.000Z', selectedAnswer: 'B', isCorrect: false, isGradable: true },
+      ],
+    };
+    const stats = getThemeLearningStats(themes[0], [gradableRecord, createRecord('q2', 4, 1, 3)]);
+
+    expect(stats.practiceCount).toBe(10);
+  });
+
+  it('adds ungradable attempts on top of gradable answers for mixed records', () => {
+    const mixedRecord: LearningRecord = {
+      ...createRecord('q1', 1, 0, 3),
+      attempts: [
+        { attemptedAt: '2026-07-06T00:00:00.000Z', selectedAnswer: 'A', isCorrect: true, isGradable: true },
+        { attemptedAt: '2026-07-06T00:01:00.000Z', selectedAnswer: 'B', isCorrect: false, isGradable: false },
+        { attemptedAt: '2026-07-06T00:02:00.000Z', selectedAnswer: 'C', isCorrect: false, isGradable: false },
+      ],
+    };
+    const stats = getThemeLearningStats(themes[0], [mixedRecord]);
+
+    expect(stats.practiceCount).toBe(3);
+  });
+
+  it('keeps an ungradable-only theme out of the unpracticed focus pool after records are reloaded from storage', () => {
+    const records: LearningRecord[] = [
+      {
+        ...createRecord('q1', 0, 0, 0),
+        attempts: [{ attemptedAt: '2026-07-06T00:00:00.000Z', selectedAnswer: 'A', isCorrect: false, isGradable: false }],
+      },
+      createRecord('q3', 1, 0, 3),
+    ];
+    const reloadedRecords = JSON.parse(JSON.stringify(records)) as LearningRecord[];
+
+    const focus = getTodayFocus(questions, reloadedRecords, themes, () => 0);
+
+    expect(focus?.learningThemeName).toBe('認知策略');
+    expect(focus?.reason).toBe('尚未練習');
+  });
+
   it('selectRelativelyHighWrongTheme uses the high-wrong candidate pool', () => {
     const candidates = [
       { theme: themes[0], stats: { practiceCount: 10, wrongCount: 8, averageFamiliarity: 2, lastReviewTime: 0 } },
