@@ -2768,6 +2768,8 @@ html[data-jls-theme='aurora'] .familiarity-level-bar__track span {
 .sunrise-viewport__fullscreen,.sunrise-viewport__exit{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(10,16,28,.45);color:#fff;font-size:16px;cursor:pointer;backdrop-filter:blur(6px)}
 .sunrise-viewport:fullscreen{aspect-ratio:auto;border-radius:0;margin:0}
 .sunrise-viewport--overlay{position:fixed;inset:0;z-index:9999;aspect-ratio:auto;border-radius:0;margin:0}
+/* 全螢幕時離開鈕要避開 iOS 狀態列：落在 safe-area 下方，間距比照非全螢幕的 10px */
+body.sunrise-fullscreen .sunrise-viewport__exit{top:calc(env(safe-area-inset-top, 0px) + 10px)}
 
 /* 觀景窗開場影片（Lv10、一天一次）：蓋在 iframe 上，隨觀景窗一起縮放 */
 .sunrise-intro{position:absolute;inset:0;background:#000;opacity:1;transition:opacity .6s ease}
