@@ -54,12 +54,4 @@ export function calculateExperienceProgress(
   };
 }
 
-export function formatXpCount(value: number): string {
-  return Math.round(value).toLocaleString('en-US');
-}
 
-export function formatXpProgressDetail(
-  progress: Pick<ExperienceProgress, 'earnedXp' | 'totalXp' | 'progressPercent'>,
-): string {
-  return `${formatXpCount(progress.earnedXp)} / ${formatXpCount(progress.totalXp)} XP ｜ ${progress.progressPercent.toFixed(2)}%`;
-}

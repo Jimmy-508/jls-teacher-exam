@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   calculateExperienceProgress,
   calculateQuestionXp,
-  formatXpProgressDetail,
   isGradableChoiceQuestion,
   MAX_QUESTION_XP,
 } from './experienceService';
@@ -97,17 +96,6 @@ describe('experienceService (XP achievement track)', () => {
     expect(before.progressPercent).toBe(50);
     expect(after.progressPercent).toBe(25);
     expect(after.earnedXp).toBe(before.earnedXp);
-  });
-
-  it('formats the detail line like the ruling example (thousands separators, two decimals)', () => {
-    const detail = formatXpProgressDetail({
-      earnedXp: 1486,
-      totalXp: 12000,
-      progressPercent: (1486 / 12000) * 100,
-    });
-
-    expect(detail).toBe('1,486 / 12,000 XP ｜ 12.38%');
-    expect(formatXpProgressDetail({ earnedXp: 0, totalXp: 12000, progressPercent: 0 })).toBe('0 / 12,000 XP ｜ 0.00%');
   });
 
   it('rounds the level from the progress percent', () => {

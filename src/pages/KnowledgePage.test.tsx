@@ -25,12 +25,14 @@ describe('KnowledgePage', () => {
       />,
     );
 
-    expect(html).toContain('學習經驗值');
+    expect(html).toContain('經驗值');
+    expect(html).not.toContain('學習經驗值');
     expect(html).not.toContain('平均熟悉度');
     expect(html).toContain('role="progressbar"');
     expect(html).toContain('aria-valuenow="12"');
     expect(html).toContain('Lv. 12');
-    expect(html).toContain('1,486 / 12,000 XP ｜ 12.38%');
+    expect(html).not.toContain('12,000 XP');
+    expect(html).not.toContain('experience-level-bar__detail');
     expect(html).not.toContain('familiarity-level-bar__ticks');
   });
 
@@ -43,9 +45,10 @@ describe('KnowledgePage', () => {
       />,
     );
 
-    expect(html).toContain('學習經驗值');
+    expect(html).toContain('經驗值');
+    expect(html).not.toContain('學習經驗值');
     expect(html).toContain('Lv. 0');
-    expect(html).toContain('0 / 12,000 XP ｜ 0.00%');
+    expect(html).not.toContain('12,000 XP');
     expect(html).not.toContain('尚未評估');
   });
 
