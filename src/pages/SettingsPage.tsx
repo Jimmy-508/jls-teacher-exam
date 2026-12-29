@@ -205,13 +205,6 @@ export default function SettingsPage() {
       <AboutJlsCard />
 
       <PwaInstallCard />
-
-      <footer className="app-version-footer">
-        <p>
-          {APP_NAME} {APP_VERSION}，{APP_FULL_NAME}
-        </p>
-        <p>本系統以本機瀏覽器資料儲存為主，支援離線學習與題庫管理。</p>
-      </footer>
     </section>
   );
 }
@@ -385,9 +378,6 @@ function AboutJlsCard() {
     <details className="today-card about-jls-card">
       <summary className="about-jls-card__summary">
         <span>關於 {APP_NAME}</span>
-        <small>
-          {APP_NAME} {APP_VERSION}
-        </small>
       </summary>
 
       <div className="about-jls-card__content">
