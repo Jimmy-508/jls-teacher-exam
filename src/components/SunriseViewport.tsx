@@ -78,15 +78,22 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
     setUnlockedLevel(readUnlockedLevel(level));
   }, [level]);
 
-  // bfcache／快照還原（pageshow persisted）時元件不會重新掛載，
-  // 但 session 旗標已在 pagehide 清除；強制重渲染一次，讓有效等級
+  // bfcache／快照還原（pageshow persisted）或從背景回到前景時，元件不會重新掛載，
+  // 但 session 旗標已在 pagehide／文件被遮蔽時清除；強制重渲染一次，讓有效等級
   // 以真實等級重算、iframe src 跟著換回真實等級。
   useEffect(() => {
     function onPageShow(event: PageTransitionEvent) {
       if (event.persisted) setRestoredTick((tick) => tick + 1);
     }
+    function onVisibilityChange() {
+      if (!document.hidden) setRestoredTick((tick) => tick + 1);
+    }
     window.addEventListener('pageshow', onPageShow);
-    return () => window.removeEventListener('pageshow', onPageShow);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('pageshow', onPageShow);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, []);
 
   // 等級確定後判斷一次開場影片；有抽到才佔用今天的次數。

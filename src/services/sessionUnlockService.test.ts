@@ -43,6 +43,24 @@ describe('sessionUnlockService', () => {
     expect(isSessionUnlockAllActive()).toBe(false);
   });
 
+  it('clears when the document becomes hidden so leaving the app ends the session', () => {
+    tryActivateSessionUnlockAll('I have the power');
+    expect(isSessionUnlockAllActive()).toBe(true);
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    try {
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(isSessionUnlockAllActive()).toBe(false);
+    } finally {
+      Reflect.deleteProperty(document, 'hidden');
+    }
+  });
+
+  it('stays active while the document remains visible', () => {
+    tryActivateSessionUnlockAll('I have the power');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(isSessionUnlockAllActive()).toBe(true);
+  });
+
   it('never writes anything to localStorage or sessionStorage', () => {
     tryActivateSessionUnlockAll('I have the power');
     window.dispatchEvent(new Event('pagehide'));
