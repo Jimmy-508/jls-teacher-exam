@@ -16,10 +16,10 @@ vi.mock('../services/storageService', () => ({
 }));
 
 describe('KnowledgePage', () => {
-  it('renders the summary strip as learning experience (XP) with level and detail line', () => {
+  it('renders the summary strip as experience (XP) with the curve level and within-level progress bar', () => {
     const html = renderToStaticMarkup(
       <KnowledgeSummary
-        experience={{ earnedXp: 1486, totalXp: 12000, progressPercent: (1486 / 12000) * 100, level: 12 }}
+        experience={{ earnedXp: 1486, totalXp: 12000, level: 33, levelProgressPercent: 40 }}
         learningThemeCount={2}
         weakThemeCount={1}
       />,
@@ -29,8 +29,8 @@ describe('KnowledgePage', () => {
     expect(html).not.toContain('學習經驗值');
     expect(html).not.toContain('平均熟悉度');
     expect(html).toContain('role="progressbar"');
-    expect(html).toContain('aria-valuenow="12"');
-    expect(html).toContain('Lv. 12');
+    expect(html).toContain('aria-valuenow="40"');
+    expect(html).toContain('Lv. 33');
     expect(html).not.toContain('12,000 XP');
     expect(html).not.toContain('experience-level-bar__detail');
     expect(html).not.toContain('familiarity-level-bar__ticks');
@@ -39,7 +39,7 @@ describe('KnowledgePage', () => {
   it('renders zero XP (not "not yet assessed") when nothing has been earned yet', () => {
     const html = renderToStaticMarkup(
       <KnowledgeSummary
-        experience={{ earnedXp: 0, totalXp: 12000, progressPercent: 0, level: 0 }}
+        experience={{ earnedXp: 0, totalXp: 12000, level: 0, levelProgressPercent: 0 }}
         learningThemeCount={2}
         weakThemeCount={0}
       />,

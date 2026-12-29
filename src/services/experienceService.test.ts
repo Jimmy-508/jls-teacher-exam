@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  calculateExperienceLevel,
   calculateExperienceProgress,
+  calculateLevelThresholdXp,
   calculateQuestionXp,
   isGradableChoiceQuestion,
+  MAX_EXPERIENCE_LEVEL,
   MAX_QUESTION_XP,
 } from './experienceService';
 import { createLearningRecord } from './learningEngine';
@@ -30,8 +33,8 @@ describe('experienceService (XP achievement track)', () => {
     const questions = [createQuestion('q1', CHOICE_QUESTION_TYPE, 'A')];
     const allWrong = calculateExperienceProgress(questions, [createRecord('q1', { correctCount: 0, wrongCount: 9 })]);
     expect(allWrong.earnedXp).toBe(0);
-    expect(allWrong.progressPercent).toBe(0);
     expect(allWrong.level).toBe(0);
+    expect(allWrong.levelProgressPercent).toBe(0);
 
     // 答錯多次後再答對，XP 只認答對次數，不被先前的錯誤扣減。
     const recovered = calculateExperienceProgress(questions, [
@@ -64,26 +67,31 @@ describe('experienceService (XP achievement track)', () => {
 
     expect(progress.totalXp).toBe(3 * MAX_QUESTION_XP);
     expect(progress.earnedXp).toBe(4 + 1);
-    expect(progress.progressPercent).toBeCloseTo((5 / 12) * 100, 10);
-    expect(progress.level).toBe(42);
+    // 曲線等級：floor(100 × √(5/12)) = 64；本級進度 =(5 − T(64)) ÷ (T(65) − T(64))。
+    expect(progress.level).toBe(64);
+    expect(progress.levelProgressPercent).toBeCloseTo(((5 - 4.9152) / (5.07 - 4.9152)) * 100, 6);
   });
 
-  it('computes overall progress against the whole gradable choice bank', () => {
+  it('computes the curve level against the whole gradable choice bank', () => {
     const questions = [createQuestion('q1', CHOICE_QUESTION_TYPE, 'A'), createQuestion('q2', CHOICE_QUESTION_TYPE, 'D')];
     const records = [createRecord('q1', { correctCount: 4 }), createRecord('q2', { correctCount: 2 })];
 
     const progress = calculateExperienceProgress(questions, records);
 
-    expect(progress).toEqual({ earnedXp: 6, totalXp: 8, progressPercent: 75, level: 75 });
+    expect(progress.earnedXp).toBe(6);
+    expect(progress.totalXp).toBe(8);
+    // floor(100 × √(6/8)) = 86；本級進度 =(6 − 5.9168) ÷ (6.0552 − 5.9168)。
+    expect(progress.level).toBe(86);
+    expect(progress.levelProgressPercent).toBeCloseTo(((6 - 5.9168) / (6.0552 - 5.9168)) * 100, 6);
   });
 
   it('returns zero progress when the bank has no gradable choice questions', () => {
     const progress = calculateExperienceProgress([createQuestion('e1', ESSAY_QUESTION_TYPE, '')], []);
 
-    expect(progress).toEqual({ earnedXp: 0, totalXp: 0, progressPercent: 0, level: 0 });
+    expect(progress).toEqual({ earnedXp: 0, totalXp: 0, level: 0, levelProgressPercent: 0 });
   });
 
-  it('drops in percent (but not in earned XP) when the question bank grows', () => {
+  it('keeps earned XP (curve level may dip) when the question bank grows', () => {
     const before = calculateExperienceProgress(
       [createQuestion('q1', CHOICE_QUESTION_TYPE, 'A')],
       [createRecord('q1', { correctCount: 2 })],
@@ -93,19 +101,112 @@ describe('experienceService (XP achievement track)', () => {
       [createRecord('q1', { correctCount: 2 })],
     );
 
-    expect(before.progressPercent).toBe(50);
-    expect(after.progressPercent).toBe(25);
+    // 曲線：2/4 → floor(100×√0.5) = 70；2/8 → floor(100×√0.25) = 50。已解鎖不退由觀景窗 max 機制守住。
+    expect(before.level).toBe(70);
+    expect(after.level).toBe(50);
     expect(after.earnedXp).toBe(before.earnedXp);
   });
+});
 
-  it('rounds the level from the progress percent', () => {
-    const progress = calculateExperienceProgress(
-      [createQuestion('q1', CHOICE_QUESTION_TYPE, 'A')],
-      [createRecord('q1', { correctCount: 1 })],
+describe('quadratic level curve （遞增曲線）', () => {
+  it('defines thresholds as total × (n/100)² and strictly increasing', () => {
+    expect(calculateLevelThresholdXp(0, 10_000)).toBe(0);
+    expect(calculateLevelThresholdXp(1, 10_000)).toBe(1);
+    expect(calculateLevelThresholdXp(50, 10_000)).toBe(2_500);
+    expect(calculateLevelThresholdXp(MAX_EXPERIENCE_LEVEL, 10_000)).toBe(10_000);
+
+    let previous = -1;
+    for (let level = 0; level <= MAX_EXPERIENCE_LEVEL; level += 1) {
+      const threshold = calculateLevelThresholdXp(level, 10_000);
+      expect(threshold).toBeGreaterThan(previous);
+      previous = threshold;
+    }
+  });
+
+  it('reaches level 1 with a single XP in a 10,000 pool and level 100 only when full', () => {
+    expect(calculateExperienceLevel(0, 10_000)).toBe(0);
+    expect(calculateExperienceLevel(1, 10_000)).toBe(1);
+    expect(calculateExperienceLevel(9_999, 10_000)).toBe(99);
+    expect(calculateExperienceLevel(10_000, 10_000)).toBe(100);
+  });
+
+  it('matches the reference thresholds of the live 11,288 pool', () => {
+    const total = 11_288;
+    expect(calculateExperienceLevel(1, total)).toBe(0);
+    expect(calculateExperienceLevel(2, total)).toBe(1);
+    expect(calculateExperienceLevel(28, total)).toBe(4);
+    expect(calculateExperienceLevel(29, total)).toBe(5);
+    expect(calculateExperienceLevel(112, total)).toBe(9);
+    expect(calculateExperienceLevel(113, total)).toBe(10);
+    expect(calculateExperienceLevel(2_821, total)).toBe(49);
+    expect(calculateExperienceLevel(2_822, total)).toBe(50);
+    expect(calculateExperienceLevel(9_143, total)).toBe(89);
+    expect(calculateExperienceLevel(9_144, total)).toBe(90);
+    expect(calculateExperienceLevel(11_287, total)).toBe(99);
+    expect(calculateExperienceLevel(11_288, total)).toBe(100);
+  });
+
+  it('returns level 0 (never NaN) when the pool is empty', () => {
+    expect(calculateExperienceLevel(0, 0)).toBe(0);
+    expect(calculateExperienceLevel(10, 0)).toBe(0);
+    expect(Number.isNaN(calculateExperienceLevel(10, 0))).toBe(false);
+  });
+
+  it('measures within-level progress toward the next level', () => {
+    const questions = Array.from({ length: 2_500 }, (_, index) =>
+      createQuestion(`q${index}`, CHOICE_QUESTION_TYPE, 'A'),
     );
+    const atThreshold = calculateExperienceProgress(questions, [
+      ...Array.from({ length: 625 }, (_, index) => createRecord(`q${index}`, { correctCount: 4 })),
+    ]);
+    // 625 題 × 4 = 2,500 XP = T(50)：恰在門檻上，等級 50、本級進度 0。
+    expect(atThreshold.earnedXp).toBe(2_500);
+    expect(atThreshold.level).toBe(50);
+    expect(atThreshold.levelProgressPercent).toBe(0);
 
-    expect(progress.progressPercent).toBe(25);
-    expect(progress.level).toBe(25);
+    const oneMore = calculateExperienceProgress(questions, [
+      ...Array.from({ length: 625 }, (_, index) => createRecord(`q${index}`, { correctCount: 4 })),
+      createRecord('q625', { correctCount: 1 }),
+    ]);
+    // 2,501 XP：本級進度 = 1 ÷ (T(51) − T(50)) = 1/101。
+    expect(oneMore.level).toBe(50);
+    expect(oneMore.levelProgressPercent).toBeCloseTo(100 / 101, 6);
+
+    const full = calculateExperienceProgress(questions, [
+      ...Array.from({ length: 2_500 }, (_, index) => createRecord(`q${index}`, { correctCount: 4 })),
+    ]);
+    expect(full.level).toBe(100);
+    expect(full.levelProgressPercent).toBe(100);
+  });
+
+  it('shows visible bar movement from the very first XP (early levels are cheap)', () => {
+    const questions = Array.from({ length: 2_822 }, (_, index) =>
+      createQuestion(`q${index}`, CHOICE_QUESTION_TYPE, 'A'),
+    );
+    const first = calculateExperienceProgress(questions, [createRecord('q0', { correctCount: 1 })]);
+
+    expect(first.totalXp).toBe(11_288);
+    expect(first.level).toBe(0);
+    // 第 1 點 XP 就走完 Lv.0 的 1 ÷ 1.1288 ≈ 88.6%。
+    expect(first.levelProgressPercent).toBeGreaterThan(80);
+  });
+
+  it('regression: 802 XP in the live-size bank is Lv. 26 under the curve (was Lv. 7 linear)', () => {
+    const questions = Array.from({ length: 2_822 }, (_, index) =>
+      createQuestion(`q${index}`, CHOICE_QUESTION_TYPE, 'A'),
+    );
+    const records = [
+      ...Array.from({ length: 200 }, (_, index) => createRecord(`q${index}`, { correctCount: 4 })),
+      createRecord('q200', { correctCount: 2 }),
+    ];
+
+    const progress = calculateExperienceProgress(questions, records);
+
+    expect(progress.earnedXp).toBe(802);
+    expect(progress.totalXp).toBe(11_288);
+    expect(progress.level).toBe(26);
+    expect(progress.levelProgressPercent).toBeCloseTo(65.07, 1);
+    expect(calculateExperienceLevel(802, 11_288)).toBe(26);
   });
 });
 

@@ -6,9 +6,11 @@ export interface ExperienceLevelBarProps {
 }
 
 export default function ExperienceLevelBar({ experience }: ExperienceLevelBarProps) {
-  const { level } = experience;
+  const { level, levelProgressPercent } = experience;
+  const progressValue = Math.round(levelProgressPercent);
+  // 進度條顯示「往下一級」的本級內進度；有進度時至少留 6px 讓每一點成長都看得見。
   const progressStyle = {
-    '--level': String(level),
+    width: levelProgressPercent > 0 ? `max(${levelProgressPercent}%, 6px)` : '0%',
   } as CSSProperties;
 
   return (
@@ -17,14 +19,14 @@ export default function ExperienceLevelBar({ experience }: ExperienceLevelBarPro
         <span>經驗值</span>
         <div className="familiarity-level-bar__meter">
           <div
-            aria-label={`經驗值等級 ${level}`}
+            aria-label={`往下一級進度 ${progressValue}%`}
             aria-valuemax={100}
             aria-valuemin={0}
-            aria-valuenow={level}
+            aria-valuenow={progressValue}
             className="familiarity-level-bar__track"
             role="progressbar"
           >
-            <span className={level === 0 ? 'is-empty' : ''} style={progressStyle} />
+            <span className={levelProgressPercent <= 0 ? 'is-empty' : ''} style={progressStyle} />
           </div>
           <strong>Lv. {level}</strong>
         </div>

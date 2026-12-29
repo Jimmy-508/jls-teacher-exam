@@ -18,8 +18,8 @@ export default function KnowledgePage() {
   const [experience, setExperience] = useState<ExperienceProgress>({
     earnedXp: 0,
     totalXp: 0,
-    progressPercent: 0,
     level: 0,
+    levelProgressPercent: 0,
   });
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
