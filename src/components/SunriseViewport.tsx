@@ -60,6 +60,7 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
   // 有效等級的單一計算點：session 全解鎖啟動時視為 10，否則用真實解鎖等級。
   // 真實 unlockedLevel 的讀寫（readUnlockedLevel）不受影響，不寫入任何持久化紀錄。
   const effectiveUnlockedLevel = isSessionUnlockAllActive() ? 10 : unlockedLevel;
+  const [, setRestoredTick] = useState(0);
   const [failed, setFailed] = useState(false);
   const [overlay, setOverlay] = useState(false);
   const [introSrc, setIntroSrc] = useState<string | null>(null);
@@ -76,6 +77,17 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
   useEffect(() => {
     setUnlockedLevel(readUnlockedLevel(level));
   }, [level]);
+
+  // bfcache／快照還原（pageshow persisted）時元件不會重新掛載，
+  // 但 session 旗標已在 pagehide 清除；強制重渲染一次，讓有效等級
+  // 以真實等級重算、iframe src 跟著換回真實等級。
+  useEffect(() => {
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted) setRestoredTick((tick) => tick + 1);
+    }
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, []);
 
   // 等級確定後判斷一次開場影片；有抽到才佔用今天的次數。
   useEffect(() => {
