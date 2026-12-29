@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { familiarityToLevel } from './FamiliarityLevelBar';
+import { isSessionUnlockAllActive } from '../services/sessionUnlockService';
 
 const UNLOCKED_KEY = 'jls-sunrise-unlocked-level';
 const SUNRISE_URL = 'https://jimmy-508.github.io/J-Cosmos/embed.html';
@@ -56,6 +57,9 @@ function themeAuroraColor(): string {
 export default function SunriseViewport({ averageFamiliarity }: { averageFamiliarity: number }) {
   const level = familiarityToLevel(averageFamiliarity);
   const [unlockedLevel, setUnlockedLevel] = useState(level);
+  // 有效等級的單一計算點：session 全解鎖啟動時視為 10，否則用真實解鎖等級。
+  // 真實 unlockedLevel 的讀寫（readUnlockedLevel）不受影響，不寫入任何持久化紀錄。
+  const effectiveUnlockedLevel = isSessionUnlockAllActive() ? 10 : unlockedLevel;
   const [failed, setFailed] = useState(false);
   const [overlay, setOverlay] = useState(false);
   const [introSrc, setIntroSrc] = useState<string | null>(null);
@@ -76,12 +80,12 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
   // 等級確定後判斷一次開場影片；有抽到才佔用今天的次數。
   useEffect(() => {
     if (introPickedRef.current) return;
-    const src = pickIntroVideo(unlockedLevel);
+    const src = pickIntroVideo(effectiveUnlockedLevel);
     if (src) {
       introPickedRef.current = true;
       setIntroSrc(src);
     }
-  }, [unlockedLevel]);
+  }, [effectiveUnlockedLevel]);
 
   function finishIntro() {
     if (introLeavingRef.current) return;
@@ -132,8 +136,8 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
   }
 
   const src = useMemo(
-    () => `${SUNRISE_URL}?level=${unlockedLevel}&aurora=${themeAuroraColor()}`,
-    [unlockedLevel],
+    () => `${SUNRISE_URL}?level=${effectiveUnlockedLevel}&aurora=${themeAuroraColor()}&hostchrome=1`,
+    [effectiveUnlockedLevel],
   );
 
   useEffect(() => {
@@ -232,6 +236,13 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
   }
 
+  // 觀景窗右上角的單一控制：全螢幕（或 overlay 備援）時改為離開鈕。
+  // embed 已用 hostchrome=1 隱藏自己的 ✕，同一位置只留這顆，避免雙圖示重疊。
+  function exitViewportFullscreen() {
+    setOverlay(false);
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+  }
+
   async function enterFullscreen() {
     const wrapper = wrapperRef.current;
     if (!wrapper) return;
@@ -316,7 +327,16 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
           </button>
         </div>
       )}
-      {!overlay && (
+      {overlay || fsActive ? (
+        <button
+          type="button"
+          className="sunrise-viewport__exit"
+          aria-label="離開全螢幕"
+          onClick={exitViewportFullscreen}
+        >
+          ✕
+        </button>
+      ) : (
         <button
           type="button"
           className="sunrise-viewport__fullscreen"
