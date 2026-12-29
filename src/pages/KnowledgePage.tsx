@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import ExperienceLevelBar from '../components/ExperienceLevelBar';
 import FamiliarityLevelBar from '../components/FamiliarityLevelBar';
 import SunriseViewport from '../components/SunriseViewport';
 import { compareJlsSubjects, normalizeSubjectName } from '../constants/subjectOrder';
 import { loadQuestions } from '../services/csvService';
+import { calculateExperienceProgress, type ExperienceProgress } from '../services/experienceService';
 import { LEARNING_RECORDS_STORAGE_KEY } from '../services/learningEngine';
 import { buildLearningThemes, detectWeakLearningThemes } from '../services/learningThemeService';
 import { load } from '../services/storageService';
@@ -13,6 +15,12 @@ import type { LearningTheme } from '../types/LearningTheme';
 export default function KnowledgePage() {
   const navigate = useNavigate();
   const [learningThemes, setLearningThemes] = useState<LearningTheme[]>([]);
+  const [experience, setExperience] = useState<ExperienceProgress>({
+    earnedXp: 0,
+    totalXp: 0,
+    progressPercent: 0,
+    level: 0,
+  });
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -23,13 +31,15 @@ export default function KnowledgePage() {
       try {
         const questions = await loadQuestions();
         const recordsByQuestionId = (await load<Record<string, LearningRecord>>(LEARNING_RECORDS_STORAGE_KEY)) ?? {};
-        const themes = buildLearningThemes(questions, Object.values(recordsByQuestionId));
+        const records = Object.values(recordsByQuestionId);
+        const themes = buildLearningThemes(questions, records);
 
         if (!isMounted) {
           return;
         }
 
         setLearningThemes(themes);
+        setExperience(calculateExperienceProgress(questions, records));
       } catch (error: unknown) {
         setErrorMessage(error instanceof Error ? error.message : 'Knowledge 載入失敗。');
       } finally {
@@ -47,15 +57,6 @@ export default function KnowledgePage() {
   }, []);
 
   const weakThemes = useMemo(() => detectWeakLearningThemes(learningThemes), [learningThemes]);
-  const assessedThemes = learningThemes.filter((theme) => theme.familiarityRecordCount > 0);
-  const averageFamiliarity =
-    assessedThemes.length > 0
-      ? Number(
-          (
-            assessedThemes.reduce((sum, theme) => sum + theme.averageFamiliarity, 0) / assessedThemes.length
-          ).toFixed(2),
-        )
-      : 0;
 
   function handlePracticeTheme(theme: LearningTheme) {
     navigate('/practice', {
@@ -86,11 +87,10 @@ export default function KnowledgePage() {
         <h1>Knowledge</h1>
       </header>
 
-      <SunriseViewport averageFamiliarity={averageFamiliarity} />
+      <SunriseViewport level={experience.level} />
 
       <KnowledgeSummary
-        averageFamiliarity={averageFamiliarity}
-        hasFamiliarityAssessment={assessedThemes.length > 0}
+        experience={experience}
         learningThemeCount={learningThemes.length}
         weakThemeCount={weakThemes.length}
       />
@@ -101,29 +101,18 @@ export default function KnowledgePage() {
 }
 
 export function KnowledgeSummary({
-  averageFamiliarity,
-  hasFamiliarityAssessment,
+  experience,
   learningThemeCount,
   weakThemeCount,
 }: {
-  averageFamiliarity: number;
-  hasFamiliarityAssessment: boolean;
+  experience: ExperienceProgress;
   learningThemeCount: number;
   weakThemeCount: number;
 }) {
   return (
     <>
       <div className="knowledge-summary__level-strip">
-        {hasFamiliarityAssessment ? (
-          <FamiliarityLevelBar averageFamiliarity={averageFamiliarity} />
-        ) : (
-          <div className="familiarity-level-bar familiarity-level-bar--unassessed">
-            <span>平均熟悉度</span>
-            <div className="familiarity-level-bar__meter">
-              <strong>尚未評估</strong>
-            </div>
-          </div>
-        )}
+        <ExperienceLevelBar experience={experience} />
       </div>
       <div className="knowledge-summary">
         <div>

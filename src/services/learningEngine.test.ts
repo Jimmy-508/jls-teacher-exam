@@ -4,6 +4,7 @@ import {
   calculateQuestionStatus,
   createPracticeSession,
   createLearningRecord,
+  ensureTotalWrongCount,
   updateLearningRecord,
   updatePracticeSessionAnswer,
 } from './learningEngine';
@@ -104,6 +105,91 @@ describe('learningEngine', () => {
     expect(updatedSession.accuracy).toBe(0);
     expect(updatedSession.status).toBe('completed');
     expect(updatedSession.answers[0].isGradable).toBe(false);
+  });
+
+  it('accumulates totalWrongCount on gradable wrong answers only', () => {
+    const wrongAnswer: PracticeAnswer = {
+      questionId: 'q1',
+      selectedAnswer: 'A',
+      correctAnswer: 'B',
+      isCorrect: false,
+    };
+    const correctAnswer: PracticeAnswer = {
+      questionId: 'q1',
+      selectedAnswer: 'B',
+      correctAnswer: 'B',
+      isCorrect: true,
+    };
+
+    const afterWrong = updateLearningRecord(createLearningRecord('q1'), wrongAnswer);
+    expect(afterWrong.totalWrongCount).toBe(1);
+    expect(afterWrong.wrongCount).toBe(1);
+
+    const afterCorrect = updateLearningRecord(afterWrong, correctAnswer);
+    expect(afterCorrect.totalWrongCount).toBe(1);
+
+    const afterSecondWrong = updateLearningRecord(afterCorrect, wrongAnswer);
+    expect(afterSecondWrong.totalWrongCount).toBe(2);
+
+    const afterUngradable = updateLearningRecord(afterSecondWrong, {
+      questionId: 'q1',
+      selectedAnswer: 'A',
+      correctAnswer: '',
+      isCorrect: false,
+      isGradable: false,
+    });
+    expect(afterUngradable.totalWrongCount).toBe(2);
+    expect(afterUngradable.wrongCount).toBe(2);
+  });
+
+  it('keeps totalWrongCount when wrongCount is later cleared by wrong-elimination bookkeeping', () => {
+    // 錯題消除在 persistAnswer 層把 wrongCount 清零；totalWrongCount 是不同欄位，不受影響。
+    const record = {
+      ...createLearningRecord('q1'),
+      correctCount: 1,
+      wrongCount: 0,
+      totalWrongCount: 3,
+    };
+
+    const next = updateLearningRecord(record, {
+      questionId: 'q1',
+      selectedAnswer: 'A',
+      correctAnswer: 'B',
+      isCorrect: false,
+    });
+
+    expect(next.wrongCount).toBe(1);
+    expect(next.totalWrongCount).toBe(4);
+  });
+
+  it('initializes totalWrongCount from wrongCount for legacy records (migration, idempotent)', () => {
+    const legacy = { ...createLearningRecord('q1'), correctCount: 1, wrongCount: 3 };
+    delete (legacy as Partial<typeof legacy>).totalWrongCount;
+
+    const migrated = ensureTotalWrongCount(legacy);
+    expect(migrated.totalWrongCount).toBe(3);
+    expect(ensureTotalWrongCount(migrated)).toBe(migrated);
+
+    // 遷移也會在下一次作答寫入時自動發生。
+    const answered = updateLearningRecord(legacy, {
+      questionId: 'q1',
+      selectedAnswer: 'A',
+      correctAnswer: 'B',
+      isCorrect: false,
+    });
+    expect(answered.totalWrongCount).toBe(4);
+
+    const answeredCorrectly = updateLearningRecord(legacy, {
+      questionId: 'q1',
+      selectedAnswer: 'B',
+      correctAnswer: 'B',
+      isCorrect: true,
+    });
+    expect(answeredCorrectly.totalWrongCount).toBe(3);
+  });
+
+  it('creates new records with totalWrongCount 0', () => {
+    expect(createLearningRecord('q1').totalWrongCount).toBe(0);
   });
 
   it('calculates question status', () => {

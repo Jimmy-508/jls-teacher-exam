@@ -25,6 +25,8 @@ export interface LearningRecord {
   lastCorrect: boolean;
   correctCount: number;
   wrongCount: number;
+  /** 歷史累積錯誤次數（永久保留，錯題消除不清零）。舊紀錄可能尚無此欄位，讀取時以 ensureTotalWrongCount 正規化。 */
+  totalWrongCount?: number;
   familiarity: number;
   reviewCount: number;
   firstSeen?: string;

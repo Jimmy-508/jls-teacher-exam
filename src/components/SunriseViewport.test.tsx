@@ -30,9 +30,9 @@ describe('SunriseViewport session unlock lifecycle (regression)', () => {
     return src ? new URL(src).searchParams.get('level') : null;
   }
 
-  async function renderViewport() {
+  async function renderViewport(level = 0) {
     await act(async () => {
-      root.render(<SunriseViewport averageFamiliarity={0} />);
+      root.render(<SunriseViewport level={level} />);
     });
   }
 
@@ -90,6 +90,18 @@ describe('SunriseViewport session unlock lifecycle (regression)', () => {
     expect(unlockedKeyWrites.length).toBeGreaterThan(0);
     expect(unlockedKeyWrites.every((value) => value === '0')).toBe(true);
     expect(localStorage.getItem(UNLOCKED_KEY)).toBe('0');
+  });
+
+  it('keeps the highest unlocked level when the XP level drops (question bank grew)', async () => {
+    await renderViewport(50);
+    expect(iframeLevel()).toBe('50');
+    expect(localStorage.getItem(UNLOCKED_KEY)).toBe('50');
+
+    // 題庫匯入變大 → XP 進度（等級）下降，但已解鎖等級不得跟著退。
+    await renderViewport(12);
+    expect(iframeLevel()).toBe('50');
+    expect(localStorage.getItem(UNLOCKED_KEY)).toBe('50');
+    expect(unlockedKeyWrites.every((value) => value === '50')).toBe(true);
   });
 
   it('leaving the app (document hidden) ends the unlock even without an unload', async () => {

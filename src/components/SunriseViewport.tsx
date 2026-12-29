@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { familiarityToLevel } from './FamiliarityLevelBar';
 import { isSessionUnlockAllActive } from '../services/sessionUnlockService';
 
 const UNLOCKED_KEY = 'jls-sunrise-unlocked-level';
@@ -54,9 +53,10 @@ function themeAuroraColor(): string {
   }
 }
 
-export default function SunriseViewport({ averageFamiliarity }: { averageFamiliarity: number }) {
-  const level = familiarityToLevel(averageFamiliarity);
-  const [unlockedLevel, setUnlockedLevel] = useState(level);
+export default function SunriseViewport({ level }: { level: number }) {
+  // 供值改為學習經驗值（XP）等級（0–100）；解鎖仍取歷史最高，只升不降。
+  const currentLevel = Number.isFinite(level) ? Math.max(0, Math.min(100, Math.round(level))) : 0;
+  const [unlockedLevel, setUnlockedLevel] = useState(currentLevel);
   // 有效等級的單一計算點：session 全解鎖啟動時視為 10，否則用真實解鎖等級。
   // 真實 unlockedLevel 的讀寫（readUnlockedLevel）不受影響，不寫入任何持久化紀錄。
   const effectiveUnlockedLevel = isSessionUnlockAllActive() ? 10 : unlockedLevel;
@@ -75,8 +75,8 @@ export default function SunriseViewport({ averageFamiliarity }: { averageFamilia
   const finishIntroRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
-    setUnlockedLevel(readUnlockedLevel(level));
-  }, [level]);
+    setUnlockedLevel(readUnlockedLevel(currentLevel));
+  }, [currentLevel]);
 
   // bfcache／快照還原（pageshow persisted）或從背景回到前景時，元件不會重新掛載，
   // 但 session 旗標已在 pagehide／文件被遮蔽時清除；強制重渲染一次，讓有效等級

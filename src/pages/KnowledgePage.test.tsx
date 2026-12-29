@@ -16,27 +16,37 @@ vi.mock('../services/storageService', () => ({
 }));
 
 describe('KnowledgePage', () => {
-  it('renders summary familiarity with the same non-compact level bar layout', () => {
+  it('renders the summary strip as learning experience (XP) with level and detail line', () => {
     const html = renderToStaticMarkup(
-      <KnowledgeSummary averageFamiliarity={0} hasFamiliarityAssessment learningThemeCount={2} weakThemeCount={1} />,
+      <KnowledgeSummary
+        experience={{ earnedXp: 1486, totalXp: 12000, progressPercent: (1486 / 12000) * 100, level: 12 }}
+        learningThemeCount={2}
+        weakThemeCount={1}
+      />,
     );
 
-    expect(html).toContain('class="familiarity-level-bar"');
-    expect(html).not.toContain('familiarity-level-bar--compact');
+    expect(html).toContain('學習經驗值');
+    expect(html).not.toContain('平均熟悉度');
     expect(html).toContain('role="progressbar"');
-    expect(html).toContain('aria-valuenow="0"');
-    expect(html).toContain('Lv. 0');
+    expect(html).toContain('aria-valuenow="12"');
+    expect(html).toContain('Lv. 12');
+    expect(html).toContain('1,486 / 12,000 XP ｜ 12.38%');
     expect(html).not.toContain('familiarity-level-bar__ticks');
   });
 
-  it('renders the summary strip as not yet assessed when nothing has been assessed', () => {
+  it('renders zero XP (not "not yet assessed") when nothing has been earned yet', () => {
     const html = renderToStaticMarkup(
-      <KnowledgeSummary averageFamiliarity={0} hasFamiliarityAssessment={false} learningThemeCount={2} weakThemeCount={0} />,
+      <KnowledgeSummary
+        experience={{ earnedXp: 0, totalXp: 12000, progressPercent: 0, level: 0 }}
+        learningThemeCount={2}
+        weakThemeCount={0}
+      />,
     );
 
-    expect(html).toContain('尚未評估');
-    expect(html).not.toContain('role="progressbar"');
-    expect(html).not.toContain('Lv. 0');
+    expect(html).toContain('學習經驗值');
+    expect(html).toContain('Lv. 0');
+    expect(html).toContain('0 / 12,000 XP ｜ 0.00%');
+    expect(html).not.toContain('尚未評估');
   });
 
   it('renders an unassessed Learning Theme card without a level bar', () => {

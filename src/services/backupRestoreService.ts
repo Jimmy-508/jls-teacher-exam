@@ -1,5 +1,6 @@
 import {
   ACTIVE_PRACTICE_SESSION_STORAGE_KEY,
+  ensureTotalWrongCount,
   LAST_PRACTICE_SESSION_STORAGE_KEY,
   LEARNING_PROFILE_STORAGE_KEY,
   LEARNING_RECORDS_STORAGE_KEY,
@@ -247,10 +248,16 @@ function normalizeBackupLearningRecords(value: unknown): Record<string, Learning
   }
 
   if (Array.isArray(value)) {
-    return Object.fromEntries(value.filter(isLearningRecordLike).map((record) => [record.questionId, record]));
+    return Object.fromEntries(
+      value.filter(isLearningRecordLike).map((record) => [record.questionId, ensureTotalWrongCount(record)]),
+    );
   }
 
-  return Object.fromEntries(Object.entries(value).filter(([, record]) => isLearningRecordLike(record)));
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, record]) => isLearningRecordLike(record))
+      .map(([key, record]) => [key, ensureTotalWrongCount(record as LearningRecord)]),
+  );
 }
 
 function isLearningRecordLike(value: unknown): value is LearningRecord {

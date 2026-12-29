@@ -7,7 +7,9 @@ import {
   restoreJlsBackup,
   validateBackup,
 } from './backupRestoreService';
-import { JLS_IMPORTED_QUESTION_BANK_STORAGE_KEY } from './storageKeys';
+import { LEARNING_RECORDS_STORAGE_KEY, createLearningRecord } from './learningEngine';
+import { JLS_IMPORTED_QUESTION_BANK_STORAGE_KEY, JLS_ORPHANED_LEARNING_RECORDS_STORAGE_KEY } from './storageKeys';
+import type { LearningRecord } from '../types/LearningRecord';
 import { USER_SETTINGS_STORAGE_KEY, getUserSettings } from './userSettingsService';
 import { DISPLAY_MODE_OPTIONS, FEEDBACK_COLOR_SCHEME_OPTIONS } from './appearanceService';
 import { load, remove, save } from './storageService';
@@ -17,6 +19,10 @@ vi.mock('./storageService', () => ({
   load: vi.fn(),
   remove: vi.fn(async () => undefined),
   save: vi.fn(async () => undefined),
+}));
+
+vi.mock('./questionBankStorageService', () => ({
+  getActiveQuestions: vi.fn(async () => []),
 }));
 
 describe('backupRestoreService', () => {
@@ -79,6 +85,33 @@ describe('backupRestoreService', () => {
 
     expect(remove).toHaveBeenCalledWith(USER_SETTINGS_STORAGE_KEY);
     expect(save).toHaveBeenLastCalledWith(USER_SETTINGS_STORAGE_KEY, { displayName: 'Jimmy' });
+  });
+
+  it('initializes totalWrongCount from wrongCount when restoring a legacy backup', async () => {
+    const legacyRecord: LearningRecord = {
+      ...createLearningRecord('q-legacy'),
+      correctCount: 1,
+      wrongCount: 3,
+    };
+    delete (legacyRecord as Partial<LearningRecord>).totalWrongCount;
+    const backup = createBackup({
+      [LEARNING_RECORDS_STORAGE_KEY]: { 'q-legacy': legacyRecord },
+    });
+    vi.mocked(load).mockResolvedValue(null);
+
+    await restoreJlsBackup(backup);
+
+    // 舊紀錄缺少 questionIdentity，還原對帳時會被隔離保存；
+    // 隔離前 normalize 已把 totalWrongCount 以當下 wrongCount 補值，不弄壞紀錄。
+    const isolatedCall = vi
+      .mocked(save)
+      .mock.calls.find(([key]) => key === JLS_ORPHANED_LEARNING_RECORDS_STORAGE_KEY);
+    expect(isolatedCall).toBeDefined();
+    const isolated = isolatedCall?.[1] as Array<{ record: LearningRecord }>;
+    expect(isolated).toHaveLength(1);
+    expect(isolated[0].record.questionId).toBe('q-legacy');
+    expect(isolated[0].record.wrongCount).toBe(3);
+    expect(isolated[0].record.totalWrongCount).toBe(3);
   });
 
   it('formats backup filename', () => {

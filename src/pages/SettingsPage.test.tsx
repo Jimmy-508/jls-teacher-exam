@@ -40,7 +40,7 @@ describe('SettingsPage', () => {
     expect(html).toContain('<details class="today-card about-jls-card">');
     expect(html).not.toContain('<details open');
     expect(html).toContain('Jarvis Learning System');
-    expect(html).toContain('v5.0');
+    expect(html).toContain('v5.1');
     expect(html).not.toContain('OpenAI API Key');
     expect(html).not.toContain('Gemini');
     expect(html).not.toContain('Claude');

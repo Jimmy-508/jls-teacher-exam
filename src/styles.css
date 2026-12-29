@@ -1638,6 +1638,39 @@ p {
   font-size: 0.95rem;
 }
 
+.experience-level-bar {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  width: 100%;
+}
+
+.experience-level-bar__main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  width: 100%;
+}
+
+.experience-level-bar__main > span {
+  color: #52616b;
+  font-size: 0.84rem;
+  font-weight: 800;
+  flex: 0 0 auto;
+}
+
+.experience-level-bar__main .familiarity-level-bar__meter {
+  flex: 1 1 auto;
+}
+
+.experience-level-bar__detail {
+  margin: 0;
+  color: #52616b;
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .knowledge-theme-card__unassessed {
   color: #52616b;
   font-size: 0.85rem;

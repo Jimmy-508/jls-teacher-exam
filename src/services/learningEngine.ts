@@ -37,12 +37,27 @@ export function createLearningRecord(questionId: string): LearningRecord {
     lastCorrect: false,
     correctCount: 0,
     wrongCount: 0,
+    totalWrongCount: 0,
     familiarity: 0,
     reviewCount: 0,
     firstSeen: now,
     lastSeen: now,
     viewedAI: false,
   };
+}
+
+/**
+ * totalWrongCount（歷史累積錯誤次數）遷移：舊紀錄沒有這個欄位時，
+ * 以當下 wrongCount 初始化（過去已被錯題消除清除的錯次無從還原，不假設可重建）。
+ * 已有合法值時原樣回傳（冪等），不動其他欄位。
+ */
+export function ensureTotalWrongCount(record: LearningRecord): LearningRecord {
+  const current = record.totalWrongCount;
+  if (typeof current === 'number' && Number.isFinite(current) && current >= 0) {
+    return record;
+  }
+
+  return { ...record, totalWrongCount: Math.max(0, record.wrongCount ?? 0) };
 }
 
 export function calculateFamiliarity(currentFamiliarity: number, isCorrect: boolean): number {
@@ -67,7 +82,7 @@ export function calculateQuestionStatus(record?: LearningRecord): QuestionStatus
 }
 
 export function updateLearningRecord(record: LearningRecord | undefined, answer: PracticeAnswer): LearningRecord {
-  const currentRecord = record ?? createLearningRecord(answer.questionId);
+  const currentRecord = ensureTotalWrongCount(record ?? createLearningRecord(answer.questionId));
   const now = new Date().toISOString();
   const attempts = [
     ...(currentRecord.attempts ?? []),
@@ -98,6 +113,7 @@ export function updateLearningRecord(record: LearningRecord | undefined, answer:
     lastCorrect: answer.isCorrect,
     correctCount: currentRecord.correctCount + (answer.isCorrect ? 1 : 0),
     wrongCount: currentRecord.wrongCount + (answer.isCorrect ? 0 : 1),
+    totalWrongCount: (currentRecord.totalWrongCount ?? 0) + (answer.isCorrect ? 0 : 1),
     familiarity: calculateFamiliarity(currentRecord.familiarity, answer.isCorrect),
     reviewCount: currentRecord.reviewCount + 1,
     firstSeen: currentRecord.firstSeen ?? now,
@@ -161,7 +177,9 @@ export function ensureLearningRecords(
   return questions.reduce<Record<string, LearningRecord>>(
     (nextRecords, question) => ({
       ...nextRecords,
-      [question.id]: nextRecords[question.id] ?? createLearningRecord(question.id),
+      [question.id]: nextRecords[question.id]
+        ? ensureTotalWrongCount(nextRecords[question.id])
+        : createLearningRecord(question.id),
     }),
     { ...records },
   );
