@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { isSessionUnlockAllActive } from '../services/sessionUnlockService';
+import {
+  isSessionFireworkActive,
+  isSessionUnlockAllActive,
+} from '../services/sessionUnlockService';
 
 const UNLOCKED_KEY = 'jls-sunrise-unlocked-level';
 const SUNRISE_URL = 'https://jimmy-508.github.io/J-Cosmos/embed.html';
@@ -57,9 +60,11 @@ export default function SunriseViewport({ level }: { level: number }) {
   // 供值改為學習經驗值（XP）等級（0–100）；解鎖仍取歷史最高，只升不降。
   const currentLevel = Number.isFinite(level) ? Math.max(0, Math.min(100, Math.round(level))) : 0;
   const [unlockedLevel, setUnlockedLevel] = useState(currentLevel);
-  // 有效等級的單一計算點：session 全解鎖啟動時視為 10，否則用真實解鎖等級。
+  // 有效等級的單一計算點：session 全解鎖或煙火模式啟動時視為 10，否則用真實解鎖等級。
   // 真實 unlockedLevel 的讀寫（readUnlockedLevel）不受影響，不寫入任何持久化紀錄。
-  const effectiveUnlockedLevel = isSessionUnlockAllActive() ? 10 : unlockedLevel;
+  const fireworkActive = isSessionFireworkActive();
+  const effectiveUnlockedLevel =
+    isSessionUnlockAllActive() || fireworkActive ? 10 : unlockedLevel;
   const [, setRestoredTick] = useState(0);
   const [failed, setFailed] = useState(false);
   const [overlay, setOverlay] = useState(false);
@@ -155,8 +160,9 @@ export default function SunriseViewport({ level }: { level: number }) {
   }
 
   const src = useMemo(
-    () => `${SUNRISE_URL}?level=${effectiveUnlockedLevel}&aurora=${themeAuroraColor()}&hostchrome=1`,
-    [effectiveUnlockedLevel],
+    () =>
+      `${SUNRISE_URL}?level=${effectiveUnlockedLevel}&aurora=${themeAuroraColor()}&hostchrome=1${fireworkActive ? '&fireworks=1' : ''}`,
+    [effectiveUnlockedLevel, fireworkActive],
   );
 
   useEffect(() => {

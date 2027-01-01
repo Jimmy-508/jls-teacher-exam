@@ -23,7 +23,10 @@ import {
   type FeedbackColorScheme,
 } from '../services/appearanceService';
 import { resetLearningProgress } from '../services/learningProgressResetService';
-import { tryActivateSessionUnlockAll } from '../services/sessionUnlockService';
+import {
+  tryActivateSessionFirework,
+  tryActivateSessionUnlockAll,
+} from '../services/sessionUnlockService';
 import { applyPwaUpdate, checkForPwaUpdate, type PwaUpdateCheckResult } from '../services/pwaService';
 import { DEFAULT_DISPLAY_NAME, getUserSettings, saveUserSettings } from '../services/userSettingsService';
 import type { UserSettings } from '../types/UserSettings';
@@ -86,6 +89,13 @@ export default function SettingsPage() {
   async function handleSaveDisplayName() {
     // 隱藏口令：不儲存為顯示名稱、不更動原名，輸入欄還原成原名，只啟動 session 級全解鎖。
     if (tryActivateSessionUnlockAll(displayName)) {
+      setDisplayName(savedSettingsRef.current.displayName);
+      setStatusMessage('顯示名稱已儲存');
+      return;
+    }
+
+    // 隱藏口令「firework」：同上，不儲存為顯示名稱、不更動原名，只啟動 session 級煙火模式。
+    if (tryActivateSessionFirework(displayName)) {
       setDisplayName(savedSettingsRef.current.displayName);
       setStatusMessage('顯示名稱已儲存');
       return;

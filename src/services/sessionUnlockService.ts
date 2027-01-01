@@ -33,12 +33,41 @@ export function clearSessionUnlockAll(): void {
   unlockAllActive = false;
 }
 
+// 第二組隱藏口令「firework」：session 級煙火模式。機制與全解鎖完全一致——
+// 只存在模組記憶體、不寫入任何 storage；差別只在生效點：SunriseViewport
+// 除了比照全解鎖給予有效等級 10，還會在 embed 網址帶上煙火模式訊號。
+const FIREWORK_PHRASE = 'firework';
+
+let fireworkActive = false;
+
+// 輸入（trim 後）恰好等於口令才啟動；比對慣例與全解鎖口令一致（大小寫敏感）。
+export function tryActivateSessionFirework(input: string): boolean {
+  if (input.trim() === FIREWORK_PHRASE) {
+    fireworkActive = true;
+    return true;
+  }
+  return false;
+}
+
+export function isSessionFireworkActive(): boolean {
+  return fireworkActive;
+}
+
+export function clearSessionFirework(): void {
+  fireworkActive = false;
+}
+
+function clearAllSessionFlags(): void {
+  clearSessionUnlockAll();
+  clearSessionFirework();
+}
+
 // 頁面一旦被卸載或被收進 bfcache，session 即結束：旗標先死，
 // 之後就算頁面被快照還原，也只會讀到未啟動狀態。
 // 文件被遮蔽（離開 JLS 到背景）同樣視為 session 結束。
 if (typeof window !== 'undefined') {
-  window.addEventListener('pagehide', clearSessionUnlockAll);
+  window.addEventListener('pagehide', clearAllSessionFlags);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) clearSessionUnlockAll();
+    if (document.hidden) clearAllSessionFlags();
   });
 }
